@@ -1,0 +1,595 @@
+#!/usr/bin/env node
+// Claude Desktop Accounts - run several Claude Desktop profiles (one account each) on Windows,
+// see the quota each one last showed, and move Code-tab sessions between profiles.
+//
+//   node server.js              start the dashboard in the background (if needed) and open it
+//   node server.js install      copy the app to ~/.claude/claude-desktop-accounts and add a Desktop shortcut
+//   node server.js serve        run the server in the foreground (what the background process runs)
+//
+// Options: --port <n>  --no-browser
+//
+// How Claude Desktop (Microsoft Store build, 3.1623+) keeps its data:
+//  - The default profile is %LOCALAPPDATA%\Claude-Data\claude_<family>. A copy started with
+//    --user-data-dir=<dir> uses <dir> instead, with its own sign-in. Extra profiles here are %APPDATA%\Claude-<name>.
+//  - <profile>\config.json has lastKnownAccountUuid (who is signed in). The OAuth tokens in it are encrypted; never read.
+//  - Code-tab sessions are <profile>\claude-code-sessions\<accountUuid>\<orgUuid>\local_<id>.json. Each points at a
+//    Claude Code transcript in ~/.claude/projects through cliSessionId, which every profile shares. Moving a session
+//    to another account means moving that file into the other account's folder.
+//  - <profile>\plan-usage-history.json holds the quota the app last saw, per org. That is the only quota source:
+//    this tool reads Claude Desktop's files and never calls an API.
+'use strict';
+
+const http = require('http');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const { spawn, execFile, execFileSync } = require('child_process');
+
+if (Number(process.versions.node.split('.')[0]) < 18) {
+  console.error('Claude Desktop Accounts cần Node.js 18 trở lên (đang có ' + process.version + ').');
+  process.exit(1);
+}
+if (process.platform !== 'win32') {
+  console.error('Claude Desktop Accounts chỉ chạy trên Windows.');
+  process.exit(1);
+}
+
+/* ---------- options and paths ---------- */
+const argv = process.argv.slice(2);
+const opts = {};
+const positional = [];
+const optionArgs = [];
+for (let i = 0; i < argv.length; i++) {
+  const a = argv[i];
+  if (a === '--no-browser') { opts['no-browser'] = true; optionArgs.push(a); }
+  else if (a.startsWith('--')) { opts[a.slice(2)] = argv[++i]; optionArgs.push(a, argv[i]); }
+  else positional.push(a);
+}
+const command = positional[0] || 'start';
+
+const PORT = Number(opts.port) || 8766;
+const URL_BASE = `http://localhost:${PORT}/`;
+const CLAUDE_HOME = path.join(os.homedir(), '.claude');
+const PROJECTS = path.join(CLAUDE_HOME, 'projects');
+const APP_DIR = path.join(CLAUDE_HOME, 'claude-desktop-accounts');
+const STATE = path.join(APP_DIR, 'state.json');
+const BACKUPS = path.join(APP_DIR, 'backups');
+const MOVES_LOG = path.join(APP_DIR, 'moves.log');
+const HTML = path.join(__dirname, 'index.html');
+const LOG = path.join(__dirname, 'server.log');
+
+const LOCALAPPDATA = process.env.LOCALAPPDATA || path.join(os.homedir(), 'AppData', 'Local');
+const APPDATA = process.env.APPDATA || path.join(os.homedir(), 'AppData', 'Roaming');
+const ALIAS = path.join(LOCALAPPDATA, 'Microsoft', 'WindowsApps', 'claude-desktop.exe');
+const START_MENU = path.join(APPDATA, 'Microsoft', 'Windows', 'Start Menu', 'Programs');
+const PROFILE_PREFIX = 'Claude-';
+// The alias is an app-execution reparse point: stat (and so fs.existsSync) cannot follow it, lstat can.
+const aliasExists = () => { try { fs.lstatSync(ALIAS); return true; } catch { return false; } };
+
+const NAME_RE = /^[\w.-]{1,40}$/;
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const SESSION_RE = /^local_[\w-]{1,80}$/;
+
+const log = (msg) => console.log(`[${new Date().toLocaleTimeString('en-GB')}] ${msg}`);
+const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+const now = () => Math.floor(Date.now() / 1000);
+
+function readJson(file) {
+  return JSON.parse(fs.readFileSync(file, 'utf8').replace(/^\uFEFF/, ''));
+}
+function tryJson(file) {
+  try { return readJson(file); } catch { return null; }
+}
+function writeAtomic(file, text) {
+  const tmp = `${file}.${process.pid}.tmp`;
+  fs.writeFileSync(tmp, text);
+  try { fs.renameSync(tmp, file); } catch { fs.writeFileSync(file, text); fs.rmSync(tmp, { force: true }); }
+}
+const samePath = (a, b) => path.resolve(a).replace(/[\\/]+$/, '').toLowerCase() === path.resolve(b).replace(/[\\/]+$/, '').toLowerCase();
+const subdirs = (dir) => { try { return fs.readdirSync(dir, { withFileTypes: true }).filter(e => e.isDirectory()).map(e => e.name); } catch { return []; } };
+
+/* ---------- state: the name the user gave each Claude account (accountUuid -> label) ---------- */
+// Claude Desktop keeps no readable email or name for the signed-in account, only its uuid.
+const LABEL_MAX = 40;
+function readState() {
+  const s = tryJson(STATE) || {};
+  return { labels: s.labels && typeof s.labels === 'object' ? s.labels : {} };
+}
+function writeState(s) {
+  fs.mkdirSync(APP_DIR, { recursive: true });
+  writeAtomic(STATE, JSON.stringify(s, null, 2) + '\n');
+}
+
+/* ---------- profiles ---------- */
+// The default profile moved out of the package in 2.42304; older installs still have it in the package's virtual AppData.
+function defaultProfileDir() {
+  const moved = path.join(LOCALAPPDATA, 'Claude-Data');
+  const fam = subdirs(moved).find(n => /^claude_/i.test(n));
+  if (fam) return path.join(moved, fam);
+  const pkg = subdirs(path.join(LOCALAPPDATA, 'Packages')).find(n => /^Claude_/i.test(n));
+  if (pkg) {
+    const dir = path.join(LOCALAPPDATA, 'Packages', pkg, 'LocalCache', 'Roaming', 'Claude');
+    if (fs.existsSync(dir)) return dir;
+  }
+  return path.join(APPDATA, 'Claude');
+}
+
+const shortcutFile = (name) => path.join(START_MENU, `Claude ${name}.lnk`);
+
+function profileList() {
+  const list = [{ id: 'default', name: null, dir: defaultProfileDir(), isDefault: true }];
+  for (const n of subdirs(APPDATA)) {
+    if (!n.startsWith(PROFILE_PREFIX)) continue;
+    const name = n.slice(PROFILE_PREFIX.length);
+    if (!NAME_RE.test(name)) continue;
+    list.push({ id: name, name, dir: path.join(APPDATA, n), isDefault: false });
+  }
+  return list;
+}
+const findProfile = (id) => profileList().find(p => p.id === id);
+
+// Account folders under claude-code-sessions, plus the signed-in account (with the org the app last used),
+// so a fresh profile can receive sessions before its Code tab has written anything.
+function profileInfo(p) {
+  const cfg = tryJson(path.join(p.dir, 'config.json')) || {};
+  const accountUuid = UUID_RE.test(cfg.lastKnownAccountUuid || '') ? cfg.lastKnownAccountUuid : null;
+  const accounts = new Map();   // accountUuid -> Set(orgUuid)
+  const root = path.join(p.dir, 'claude-code-sessions');
+  for (const a of subdirs(root)) {
+    if (!UUID_RE.test(a)) continue;
+    accounts.set(a, new Set(subdirs(path.join(root, a)).filter(o => UUID_RE.test(o))));
+  }
+  const ssh = cfg.sshTransportFlagLastAnswer;
+  if (accountUuid) {
+    if (!accounts.has(accountUuid)) accounts.set(accountUuid, new Set());
+    if (ssh && ssh.accountUuid === accountUuid && UUID_RE.test(ssh.orgUuid || '')) accounts.get(accountUuid).add(ssh.orgUuid);
+  }
+  // The quota the app itself last showed, per org (percent, sampled when the tray menu opened).
+  const lastSample = {};
+  const hist = tryJson(path.join(p.dir, 'plan-usage-history.json'));
+  for (const s of (hist && Array.isArray(hist.samples) ? hist.samples : [])) {
+    if (!s || !s.org || !s.u) continue;
+    if (!lastSample[s.org] || lastSample[s.org].t < s.t) lastSample[s.org] = { t: Math.floor(s.t / 1000), fiveHour: s.u.fh, sevenDay: s.u.sd };
+  }
+  return {
+    exists: fs.existsSync(p.dir),
+    signedIn: Boolean(accountUuid),
+    accountUuid,
+    accounts: [...accounts].map(([uuid, orgs]) => ({ uuid, orgs: [...orgs] })),
+    lastSample,
+  };
+}
+
+/* ---------- running Claude Desktop windows ---------- */
+// One long-lived PowerShell answers process queries in ~0.1 s; spawning a new one each time costs ~0.6 s.
+const PS_QUERY = "$r = @(Get-CimInstance Win32_Process -Filter \"Name='claude.exe'\" | ForEach-Object { [pscustomobject]@{ pid = $_.ProcessId; exe = [string]$_.ExecutablePath; cmd = [string]$_.CommandLine } }); [Console]::Out.WriteLine((ConvertTo-Json -InputObject $r -Compress)); [Console]::Out.WriteLine('<<END>>')";
+let ps = null, psBuf = '';
+const psJobs = [];
+
+function psQuery() {
+  return new Promise((resolve, reject) => {
+    if (!ps) {
+      ps = spawn('powershell.exe', ['-NoLogo', '-NoProfile', '-NonInteractive', '-Command', '-'], { windowsHide: true });
+      ps.stdout.setEncoding('utf8');
+      ps.stdout.on('data', (d) => {
+        psBuf += d;
+        let i;
+        while ((i = psBuf.indexOf('<<END>>')) >= 0) {
+          const out = psBuf.slice(0, i).trim();
+          psBuf = psBuf.slice(i + 7);
+          const job = psJobs.shift();
+          if (job) { clearTimeout(job.timer); job.resolve(out); }
+        }
+      });
+      ps.stderr.on('data', (d) => log('powershell: ' + String(d).trim().slice(0, 200)));
+      ps.on('exit', () => { ps = null; psBuf = ''; psJobs.splice(0).forEach(j => j.reject(new Error('powershell exited'))); });
+      ps.stdin.write('[Console]::OutputEncoding = [Text.Encoding]::UTF8\n');
+    }
+    const job = { resolve, reject };
+    job.timer = setTimeout(() => { if (ps) ps.kill(); reject(new Error('process query timed out')); }, 15000);
+    psJobs.push(job);
+    ps.stdin.write(PS_QUERY + '\n');
+  });
+}
+
+// "--user-data-dir=C:\x", --user-data-dir="C:\x y" and "--user-data-dir=C:\x y" all occur.
+function userDataDirArg(cmd) {
+  const i = cmd.indexOf('--user-data-dir=');
+  if (i < 0) return null;
+  const rest = cmd.slice(i + 16);
+  if (rest[0] === '"') { const j = rest.indexOf('"', 1); return rest.slice(1, j < 0 ? undefined : j); }
+  return rest.match(/^([^"]*?)(?:"|\s+--|\s*$)/)[1].trim();
+}
+
+let runningCache = { at: 0, value: [] };
+// Main processes of Claude Desktop (the Store app lives under WindowsApps; the Claude Code CLI does not),
+// each with the profile folder it runs on (null = default profile).
+async function runningDesktops() {
+  if (Date.now() - runningCache.at < 2000) return runningCache.value;
+  let list = [];
+  try { list = JSON.parse((await psQuery()) || '[]'); } catch (e) { log('process scan failed: ' + e.message); }
+  const value = list
+    .filter(p => p.cmd && !/\s--type=/.test(p.cmd) && /\\WindowsApps\\/i.test(p.exe || p.cmd))
+    .map(p => ({ pid: p.pid, dir: userDataDirArg(p.cmd) }));
+  runningCache = { at: Date.now(), value };
+  return value;
+}
+
+function runningPid(profile, running) {
+  const hit = running.find(r => (r.dir ? samePath(r.dir, profile.dir) : profile.isDefault));
+  return hit ? hit.pid : null;
+}
+
+function openProfile(p) {
+  if (!aliasExists()) throw new Error('Không thấy Claude Desktop bản Microsoft Store (thiếu ' + ALIAS + ')');
+  // A second launch of a running profile only brings its window forward (Electron single-instance lock per folder).
+  const args = p.isDefault ? [] : [`--user-data-dir=${p.dir}`];
+  spawn(ALIAS, args, { detached: true, stdio: 'ignore', windowsHide: false }).on('error', (e) => log('open: ' + e.message)).unref();
+  runningCache.at = 0;
+}
+
+// Claude Desktop ignores a polite close (taskkill without /F leaves it running in the tray), so this ends the
+// profile's process tree the way the tray's Quit would, Code-tab sessions running in it included.
+async function quitProfile(p) {
+  runningCache.at = 0;
+  const pid = runningPid(p, await runningDesktops());
+  if (!pid) return false;
+  await new Promise((resolve) => execFile('taskkill', ['/PID', String(pid), '/T', '/F'], { windowsHide: true }, () => resolve()));
+  for (let i = 0; i < 25; i++) {
+    runningCache.at = 0;
+    if (!runningPid(p, await runningDesktops())) return true;
+    await sleep(200);
+  }
+  throw new Error('Claude Desktop vẫn đang chạy sau khi tắt');
+}
+
+/* ---------- create / remove profiles ---------- */
+// The folder must exist in the real %APPDATA% before the first launch, or the Store app writes it into
+// its package's virtual AppData instead. Paths travel through env vars to avoid quoting.
+const PS_SHORTCUT = `
+$sh = New-Object -ComObject WScript.Shell
+$l = $sh.CreateShortcut($env:CDA_LNK)
+$l.TargetPath = $env:CDA_EXE
+$l.Arguments = '--user-data-dir="' + $env:CDA_DIR + '"'
+$l.IconLocation = $env:CDA_EXE + ',0'
+$l.Description = 'Claude Desktop - profile ' + $env:CDA_NAME + ' (claude-desktop-accounts)'
+$l.Save()`;
+
+function createProfile(name) {
+  const dir = path.join(APPDATA, PROFILE_PREFIX + name);
+  if (fs.existsSync(dir)) throw Object.assign(new Error('exists'), { code: 'exists' });
+  fs.mkdirSync(dir, { recursive: true });
+  fs.mkdirSync(START_MENU, { recursive: true });
+  execFileSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', PS_SHORTCUT], {
+    env: { ...process.env, CDA_LNK: shortcutFile(name), CDA_EXE: ALIAS, CDA_DIR: dir, CDA_NAME: name },
+    windowsHide: true, encoding: 'utf8',
+  });
+  return dir;
+}
+
+const PS_RECYCLE = `
+Add-Type -AssemblyName Microsoft.VisualBasic
+[Microsoft.VisualBasic.FileIO.FileSystem]::DeleteDirectory($env:CDA_DIR, 'OnlyErrorDialogs', 'SendToRecycleBin')`;
+
+// Folder goes to the Recycle Bin, so a mistaken delete can be restored.
+function removeProfile(p) {
+  const lnk = shortcutFile(p.name);
+  if (fs.existsSync(lnk)) fs.rmSync(lnk, { force: true });
+  if (fs.existsSync(p.dir)) {
+    execFileSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', PS_RECYCLE], {
+      env: { ...process.env, CDA_DIR: p.dir }, windowsHide: true, encoding: 'utf8',
+    });
+  }
+}
+
+/* ---------- Code-tab sessions ---------- */
+let transcriptCache = { at: 0, ids: new Set() };
+function transcriptIds() {
+  if (Date.now() - transcriptCache.at < 30000) return transcriptCache.ids;
+  const ids = new Set();
+  for (const d of subdirs(PROJECTS)) {
+    try { for (const f of fs.readdirSync(path.join(PROJECTS, d))) if (f.endsWith('.jsonl')) ids.add(f.slice(0, -6)); } catch { /* skip */ }
+  }
+  transcriptCache = { at: Date.now(), ids };
+  return ids;
+}
+
+function listSessions(profiles) {
+  const ids = transcriptIds();
+  const out = [];
+  for (const p of profiles) {
+    const root = path.join(p.dir, 'claude-code-sessions');
+    for (const a of subdirs(root)) {
+      if (!UUID_RE.test(a)) continue;
+      for (const o of subdirs(path.join(root, a))) {
+        if (!UUID_RE.test(o)) continue;
+        const dir = path.join(root, a, o);
+        let files = [];
+        try { files = fs.readdirSync(dir).filter(f => /^local_.*\.json$/.test(f)); } catch { continue; }
+        for (const f of files) {
+          const s = tryJson(path.join(dir, f));
+          if (!s) continue;
+          out.push({
+            profileId: p.id, accountUuid: a, orgUuid: o, sessionId: f.slice(0, -5),
+            title: String(s.title || ''), cwd: String(s.cwd || ''),
+            createdAt: Math.floor((s.createdAt || 0) / 1000), lastActivityAt: Math.floor((s.lastActivityAt || s.createdAt || 0) / 1000),
+            turns: s.completedTurns || 0, model: s.model || '', archived: Boolean(s.isArchived),
+            hasTranscript: s.cliSessionId ? ids.has(s.cliSessionId) : false,
+          });
+        }
+      }
+    }
+  }
+  return out.sort((x, y) => y.lastActivityAt - x.lastActivityAt);
+}
+
+function sessionDir(p, accountUuid, orgUuid) {
+  return path.join(p.dir, 'claude-code-sessions', accountUuid, orgUuid);
+}
+
+// Moves session files into another account's folder. Every file is copied to backups/<time>/ first, and both
+// profiles must be closed so the app does not rewrite its list over the change.
+async function moveSessions(items, target) {
+  const profiles = profileList();
+  const byId = new Map(profiles.map(p => [p.id, p]));
+  const tp = byId.get(target.profileId);
+  if (!tp || !UUID_RE.test(target.accountUuid || '') || !UUID_RE.test(target.orgUuid || '')) return { ok: false, code: 'bad_target' };
+  const known = profileInfo(tp).accounts.find(a => a.uuid === target.accountUuid);
+  if (!known || !known.orgs.includes(target.orgUuid)) return { ok: false, code: 'bad_target' };
+  if (!Array.isArray(items) || !items.length || items.length > 500) return { ok: false, code: 'bad_request' };
+  for (const it of items) {
+    if (!byId.has(it.profileId) || !UUID_RE.test(it.accountUuid || '') || !UUID_RE.test(it.orgUuid || '') || !SESSION_RE.test(it.sessionId || '')) {
+      return { ok: false, code: 'bad_request' };
+    }
+  }
+  runningCache.at = 0;
+  const running = await runningDesktops();
+  const involved = new Set([target.profileId, ...items.map(i => i.profileId)]);
+  const busy = [...involved].map(id => byId.get(id)).filter(p => runningPid(p, running));
+  if (busy.length) return { ok: false, code: 'running', detail: busy.map(p => p.id) };
+
+  const stamp = new Date().toISOString().replace(/[:.]/g, '-');
+  const backupRoot = path.join(BACKUPS, stamp);
+  const destDir = sessionDir(tp, target.accountUuid, target.orgUuid);
+  const moved = [], skipped = [];
+  for (const it of items) {
+    const sp = byId.get(it.profileId);
+    const name = `${it.sessionId}.json`;
+    const src = path.join(sessionDir(sp, it.accountUuid, it.orgUuid), name);
+    const dest = path.join(destDir, name);
+    if (samePath(src, dest)) { skipped.push({ sessionId: it.sessionId, reason: 'same' }); continue; }
+    if (!fs.existsSync(src)) { skipped.push({ sessionId: it.sessionId, reason: 'missing' }); continue; }
+    if (fs.existsSync(dest)) { skipped.push({ sessionId: it.sessionId, reason: 'exists' }); continue; }
+    const backup = path.join(backupRoot, sp.id, it.accountUuid, it.orgUuid, name);
+    fs.mkdirSync(path.dirname(backup), { recursive: true });
+    fs.copyFileSync(src, backup);
+    fs.mkdirSync(destDir, { recursive: true });
+    fs.copyFileSync(src, dest);
+    fs.rmSync(src);
+    moved.push(it.sessionId);
+    fs.appendFileSync(MOVES_LOG, `${new Date().toISOString()} ${src} -> ${dest}\n`);
+  }
+  if (moved.length) log(`moved ${moved.length} session(s) to ${tp.id}/${target.accountUuid}/${target.orgUuid}`);
+  return { ok: true, moved: moved.length, skipped, backup: moved.length ? backupRoot : null };
+}
+
+/* ---------- page state ---------- */
+async function overview() {
+  const profiles = profileList();
+  const running = await runningDesktops();
+  const { labels } = readState();
+  const seen = new Map();   // accountUuid -> { orgs, profiles }
+  const outProfiles = profiles.map(p => {
+    const info = profileInfo(p);
+    for (const a of info.accounts) {
+      const s = seen.get(a.uuid) || { uuid: a.uuid, orgs: new Set(), profiles: [] };
+      a.orgs.forEach(o => s.orgs.add(o));
+      s.profiles.push(p.id);
+      seen.set(a.uuid, s);
+    }
+    return {
+      id: p.id, name: p.name, isDefault: p.isDefault, dir: p.dir,
+      shortcut: p.isDefault ? null : fs.existsSync(shortcutFile(p.name)),
+      pid: runningPid(p, running),
+      ...info,
+    };
+  });
+  return {
+    updated: now(),
+    appFound: aliasExists(),
+    profiles: outProfiles,
+    accounts: [...seen.values()].map(s => ({ uuid: s.uuid, orgs: [...s.orgs], profiles: s.profiles, label: labels[s.uuid] || null })),
+    sessions: listSessions(profiles),
+  };
+}
+
+/* ---------- opening the page ---------- */
+function openUI() {
+  if (opts['no-browser']) return;
+  const detach = (cmd, args) => spawn(cmd, args, { detached: true, stdio: 'ignore', windowsHide: true }).on('error', () => {}).unref();
+  const edge = [process.env['ProgramFiles(x86)'], process.env.ProgramFiles]
+    .filter(Boolean).map(p => path.join(p, 'Microsoft', 'Edge', 'Application', 'msedge.exe')).find(p => fs.existsSync(p));
+  if (edge) detach(edge, [`--app=${URL_BASE}`, '--window-size=980,720']);
+  else detach('cmd.exe', ['/c', 'start', '', URL_BASE]);
+}
+
+async function ping() {
+  try {
+    const res = await fetch(`http://localhost:${PORT}/api/ping`, { signal: AbortSignal.timeout(1500) });
+    return res.ok && (await res.json()).app === 'claude-desktop-accounts';
+  } catch { return false; }
+}
+
+/* ---------- HTTP server ---------- */
+const ALLOWED_HOSTS = new Set([`localhost:${PORT}`, `127.0.0.1:${PORT}`, `[::1]:${PORT}`]);
+
+function send(res, status, type, body) {
+  res.writeHead(status, { 'content-type': type, 'cache-control': 'no-store' });
+  res.end(body);
+}
+const json = (res, obj, status = 200) => send(res, status, 'application/json; charset=utf-8', JSON.stringify(obj));
+
+function readBody(req, limit = 256 * 1024) {
+  return new Promise((resolve, reject) => {
+    let size = 0; const chunks = [];
+    req.on('data', (c) => { size += c.length; if (size > limit) { reject(new Error('body too large')); req.destroy(); } else chunks.push(c); });
+    req.on('end', () => resolve(Buffer.concat(chunks).toString('utf8')));
+    req.on('error', reject);
+  });
+}
+
+async function handle(req, res) {
+  // Host check blocks DNS rebinding; the custom header on writes forces a CORS preflight other sites cannot pass.
+  if (!ALLOWED_HOSTS.has(req.headers.host)) return send(res, 403, 'text/plain', 'forbidden');
+  const url = new URL(req.url, URL_BASE);
+  const isWrite = url.pathname.startsWith('/api/') && !['/api/ping', '/api/overview'].includes(url.pathname);
+  let body = {};
+  if (isWrite) {
+    if (req.method !== 'POST' || req.headers['x-claude-desktop-accounts'] !== '1') return json(res, { ok: false, code: 'bad_request' }, 400);
+    try { body = JSON.parse((await readBody(req)) || '{}'); } catch { return json(res, { ok: false, code: 'bad_request' }); }
+  }
+  switch (url.pathname) {
+    case '/':
+      return send(res, 200, 'text/html; charset=utf-8', fs.readFileSync(HTML));
+    case '/api/ping':
+      return json(res, { ok: true, app: 'claude-desktop-accounts' });
+    case '/api/overview':
+      return json(res, await overview(url.searchParams.get('force') === '1'));
+    case '/api/open': {
+      const p = findProfile(String(body.profileId || ''));
+      if (!p) return json(res, { ok: false, code: 'not_found' });
+      try { openProfile(p); } catch (e) { return json(res, { ok: false, code: 'open_failed', detail: e.message }); }
+      log(`open ${p.id}`);
+      return json(res, { ok: true });
+    }
+    case '/api/close': {
+      const ids = Array.isArray(body.profileIds) ? body.profileIds.map(String) : [];
+      const profiles = ids.map(findProfile);
+      if (!ids.length || profiles.some(p => !p)) return json(res, { ok: false, code: 'not_found' });
+      try {
+        for (const p of profiles) if (await quitProfile(p)) log(`closed ${p.id}`);
+      } catch (e) { return json(res, { ok: false, code: 'close_failed', detail: e.message }); }
+      return json(res, { ok: true });
+    }
+    case '/api/create': {
+      const name = String(body.name || '').trim();
+      if (!NAME_RE.test(name) || name.toLowerCase() === 'data') return json(res, { ok: false, code: 'bad_name' });
+      if (profileList().some(p => p.id.toLowerCase() === name.toLowerCase())) return json(res, { ok: false, code: 'exists' });
+      try { createProfile(name); } catch (e) { return json(res, { ok: false, code: e.code || 'create_failed', detail: e.message }); }
+      log(`created profile ${name}`);
+      return json(res, { ok: true, id: name });
+    }
+    case '/api/remove': {
+      const p = findProfile(String(body.profileId || ''));
+      if (!p || p.isDefault) return json(res, { ok: false, code: 'not_found' });
+      runningCache.at = 0;
+      if (runningPid(p, await runningDesktops())) return json(res, { ok: false, code: 'running', detail: [p.id] });
+      try { removeProfile(p); } catch (e) { return json(res, { ok: false, code: 'remove_failed', detail: e.message }); }
+      log(`removed profile ${p.id} (folder sent to the Recycle Bin)`);
+      return json(res, { ok: true });
+    }
+    case '/api/label': {
+      const uuid = String(body.accountUuid || '');
+      const label = String(body.label || '').replace(/\s+/g, ' ').trim();
+      if (!UUID_RE.test(uuid) || label.length > LABEL_MAX) return json(res, { ok: false, code: 'bad_request' });
+      const s = readState();
+      if (label) s.labels[uuid] = label; else delete s.labels[uuid];
+      writeState(s);
+      return json(res, { ok: true });
+    }
+    case '/api/move':
+      return json(res, await moveSessions(body.items, body.target || {}));
+    case '/api/reveal': {
+      // Opens a profile folder or the backup folder in Explorer; only paths this app manages.
+      const p = body.profileId ? findProfile(String(body.profileId)) : null;
+      const dir = p ? p.dir : body.backups ? BACKUPS : null;
+      if (!dir || !fs.existsSync(dir)) return json(res, { ok: false, code: 'not_found' });
+      spawn('explorer.exe', [dir], { detached: true, stdio: 'ignore' }).unref();
+      return json(res, { ok: true });
+    }
+    case '/api/quit':
+      json(res, { ok: true });
+      log('stopped from the page');
+      setTimeout(() => process.exit(0), 100);
+      return;
+    default:
+      return send(res, 404, 'text/plain', 'not found');
+  }
+}
+
+function serve() {
+  try { if (fs.statSync(LOG).size > 1024 * 1024) fs.truncateSync(LOG, 0); } catch { /* no log yet */ }
+  fs.mkdirSync(APP_DIR, { recursive: true });
+  const onRequest = (req, res) => handle(req, res).catch((e) => {
+    log('error: ' + e.stack);
+    if (!res.headersSent) send(res, 500, 'text/plain', e.message);
+  });
+  const v4 = http.createServer(onRequest);
+  v4.on('error', (e) => { log(`cannot listen on ${PORT}: ${e.message}`); process.exit(1); });
+  v4.listen(PORT, '127.0.0.1', () => log(`Claude Desktop Accounts on ${URL_BASE}`));
+  const v6 = http.createServer(onRequest);
+  v6.on('error', () => {});
+  v6.listen(PORT, '::1');
+  process.on('exit', () => { if (ps) ps.kill(); });
+}
+
+async function start(serverFile = __filename) {
+  if (!(await ping())) {
+    const logFile = path.join(path.dirname(serverFile), 'server.log');
+    const out = fs.openSync(logFile, 'a');
+    spawn(process.execPath, [serverFile, 'serve', ...optionArgs], { detached: true, stdio: ['ignore', out, out], windowsHide: true }).unref();
+    let up = false;
+    for (let i = 0; i < 60 && !up; i++) { await sleep(100); up = await ping(); }
+    if (!up) { console.error(`Server không khởi động được, xem log: ${logFile}`); process.exitCode = 1; return; }
+  }
+  openUI();
+}
+
+/* ---------- install ---------- */
+function desktopDir() {
+  try {
+    // Handles a Desktop redirected to OneDrive.
+    return execFileSync('powershell.exe', ['-NoProfile', '-Command', "[Environment]::GetFolderPath('Desktop')"], { encoding: 'utf8', windowsHide: true }).trim();
+  } catch { return path.join(os.homedir(), 'Desktop'); }
+}
+
+async function install() {
+  fs.mkdirSync(APP_DIR, { recursive: true });
+  if (path.resolve(__dirname) !== path.resolve(APP_DIR)) {
+    for (const f of ['server.js', 'index.html']) fs.copyFileSync(path.join(__dirname, f), path.join(APP_DIR, f));
+  }
+  const server = path.join(APP_DIR, 'server.js');
+  const nodeDir = path.dirname(process.execPath);
+  const extra = `${opts.port ? ` --port ${PORT}` : ''}${opts['no-browser'] ? ' --no-browser' : ''}`;
+  const shortcut = path.join(desktopDir(), 'Claude Desktop Accounts.bat');
+  fs.writeFileSync(shortcut, [
+    '@echo off',
+    'rem Opens the Claude Desktop Accounts dashboard (created by claude-desktop-accounts install)',
+    `where node >nul 2>nul || set "PATH=${nodeDir};%PATH%"`,
+    `node "${server}"${extra}`,
+    'if errorlevel 1 pause',
+    '',
+  ].join('\r\n'));
+  if (await ping()) {
+    try { await fetch(`http://localhost:${PORT}/api/quit`, { method: 'POST', headers: { 'x-claude-desktop-accounts': '1' }, body: '{}' }); } catch { /* gone */ }
+    for (let i = 0; i < 20 && (await ping()); i++) await sleep(150);
+  }
+  console.log('\nĐã cài Claude Desktop Accounts.');
+  console.log(`  App:      ${APP_DIR}`);
+  console.log(`  Shortcut: ${shortcut}`);
+  if (!aliasExists()) console.log('  Chưa thấy Claude Desktop bản Microsoft Store trên máy này.');
+  console.log('');
+  await start(server);
+}
+
+/* ---------- entry ---------- */
+(async () => {
+  switch (command) {
+    case 'start': return start();
+    case 'serve': return serve();
+    case 'install': return install();
+    default:
+      console.error(`Không hiểu lệnh "${command}". Dùng: start | install | serve`);
+      process.exitCode = 1;
+  }
+})().catch((e) => { console.error(e.message); process.exitCode = 1; });

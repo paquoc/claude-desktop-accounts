@@ -1,0 +1,793 @@
+<!doctype html>
+<html lang="vi" translate="no">
+<head>
+<meta charset="utf-8">
+<meta name="google" content="notranslate">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Claude Desktop Accounts</title>
+<!-- Favicon as PNGs in several sizes: an SVG alone is drawn at 16 px and looks blurry when the taskbar enlarges it. -->
+<link rel="icon" type="image/png" sizes="16x16" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAABZ0lEQVR4AZRRO0gDQRSc2wiSQkNQsLjCIGK00VKIBsRGEMHGLlpobysKloKS1lLQIiq2oiDYiF8QrGwkjaDkEEEIAW2i5NxZ7pbNXUIuy87t2/dmhllOwFsTuZftTK5YknBboESuJ4MyyCwWb12Iddm0JVptm1xqSBTKzcUkL21BaqgV0m3JFPYmOxCEOTdravkEFTud6sTl3iBOdwdCYJ9zU+zVNg1UPTeVwM3TN+ZXXzWWN99APD7/YGEmqZIpsvHRBjFhofrr4qv8h55EDMf5FA62+hWmx7swm+1WyYJptIFhikZp/GRMybnPb2hgpmEiE0zJecjg/aOK0aE41lb6MDYcR9SlE5xclHF+XYmq0zxtwA5N8vufOLuq6DRMZIIpmZZ8ggYOCxM0apaGfc49viN/Xq3gXeoOkpgmCPZ9ooVaQdwfjWzAwp3fjHxKDbV8Ah4O01nptiPFoefIXnA75FLDwT8AAAD//2SCDnoAAAAGSURBVAMA+im7FQLJc1oAAAAASUVORK5CYII=">
+<link rel="icon" type="image/png" sizes="32x32" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAClElEQVR4AcyWP2gUQRTGZ1cUIch1KinkRCQpRRs5wyna2GgipNKr0oilhaUWWlpYik2anFaCiTY2ih7xsPFPZ4JIgoWo3SFBQcz6fkNm2NzM7E7I7ZEwb/fNm/e+78vMm01S5flpXF6abFxZnhNbEcu2aWDMgemhUpsEnGx9Pi5kr1WSzEtyS6wutt0BRgtMsOHIA1oBp1pLF9Ns/Z0sNsWqGk044DIEWgCqsixZMMGq33DBCY8WIKruMRmmGc50ozmq3PbQ79WEO5XmmA5lVB5PkulUSCbEvGPfyC41dnhvlJHrBSkOTiCAa+Kk3Zg5oJ4/OKJm7xyKMnKpcYCKA3UEOCkATZ2tOfGyADXUluXl1x0BbCVAJD171VMzN79GGbnUUAsGfow5Akb377Z1T1701PLKH8e+/fxrc4zz4dNv46rGsRHbN2ViHAEWJeCwxZx3f2/cunbQVuCbdXKpsYt9zpYEAMQW92GUTqmh1pcYLYCtBAgQzntQvREtIKY3fP1CHyEay2Mwx6IFkFyF7TwB+St26VzNXqf66J4qNmDzf0Qw/Fr7p+Zf9nDVhTM1+xnmaunggB/eI7g7+8OKGDCfA+cVQBYizl/9Yj/Dt+9/JzxwCwqAieMwV6v7cY2QtnxvlP25JlcXySPfXzLVo1CAzth4IMbXG+aTG3rTR0BQCwZ+3hCwmg8U+RwLQEU5vjVqqPWsrSJg0bMQDAGU742yTzK51AQAF1OVZY8Di8EwW2l6o+xNbhBIuNPuo/EFSeiIDXt04OYI1HqSXh82u+HUAt62j75PkmxyWCLgghM+LQDnTXv8qag6IX6Vx9GBAy7h0cMKYIaq7sOx09KYUzJvi0VfUcn1DgmC0QYTbDgkZsd/AAAA//+B84ErAAAABklEQVQDAHvyolKlSAX+AAAAAElFTkSuQmCC">
+<link rel="icon" type="image/png" sizes="48x48" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADAAAAAwCAYAAABXAvmHAAAEPklEQVR4AexZTU8TURS9M0WoH4mJEYkQAROlOyO6EqMS17pxg18rEzXBRKOgwQW60AUqaPyARBfsUNj4C9QYjOBGcVs0MUIAjZoYkVCwdLxnmBlfp9M3M522DInkXd6b9+4995xO57QBlVx+Go/E1+86Gj/VcCze33A8Hud5lkMrUMwaPfrRE71d6FFWAXsPf9zEJLvnVfqmKPSQgZpIozqeoxyFGlGjRxN6ojc4gEu2ho4CoD4ZSY1yUTPHUo/mpLrwAZyciGQIYMWdUE+kFfKVduKSfU+hMnACN3uSKm4YCS3iXsjWLQZHi5YlwLhFYSZvkm4xuOrXugA8JArRPX1nGfxSFOUuOIOqLiAZWWgjhcqwsTxCi+qcmaxqeG0Y3Ibp+BrN4K7OKXTIV1mIksFdVRTaHyJOvqiAu8rv/XqvVbVVpdSwfTXt3uE/UId6r7085SlUr/JHd7VbMpr3Xq+hvhu1dKu1im5e8B+oQz1wgOfW09O5RtUqJ0o/cQ/sW6uTjtXmx6SAAzHA5d5BRxQCsoJsLF9Bl09WZD0PcgBc4AfBQK1UwMHGtcix4tXb39R2Z5Iu3Z7wHahDvQXGCzs+b/keUgHb6lZagF9/JHXyIPH63Qz5DdRBBHBMUBHf3PM7SwWsivIXDAPx56+ksZJPcBo8pNmcKplMWQAb1kXSHA11qLcSPCykAjzUWyloDoeB0+AhzeZUVRWlVg3WYh7qUA8c4FmJkkVeBMBR0BwOI+nl+Qg4wAOuW1FgAXASOIpbo1zOgQt8Wa0PAc4wdicxH9ZiOVVgAaKTwGHgNBDh16WQjzrUA8d8uUR8c0+cAwvIxalEAk5r0fFEfKfcwAKcQIu5919AMV9tp17SOzD+5Y9VE9scpT0711jXYVlIBQzylzeRaMf5Suq9Vp0WNZX/PlnF3GKtpQKev5mmofczaVxwJ8SIlkkh0moLceHavf3+VIaIQhDJFdNVQGIuRRc7J+jKgyl6NjxN8U+JtMB5rs3zUecqwGyCt9PV7ik60T6WFp8n582UJZk9C8jGLt9OBafDM2b2E/HNPXEOLMCLU9mdS3YNpxMJ2vHFM6whIIFFroG3lptT4RX1GiIP4AJf3LOtEyr/YWvMtun7shBOBfLAlZJRaAx/2BqRJnk4hBPJnMruXLJrOB0cD3jAlbbXaETVNHohTfJxiNvt5FR255Jdox44XtqCu1qm0VMvyWHMAXf15ZPYdybXw7HcRg+4q2BdshDpIFICuREV80ejuUXORLqAwf4t45qmncsbhwIDaURnwRltdAFYDD+OPeK5iyPso8vgqvO0BOBqqC/WynOYRXQZHJnm4kgTgC0kaBqd5n98zOE6HKEkwAnc7HwyBCABt6gkFdnK6zC4U0/JgloHTswnYzgKQBYeElZ8pjRF5VDPewP8tWOU50K6VcLoMYCe6A0O4MJ9HcdfAAAA//9JK064AAAABklEQVQDABjCqBNThCEPAAAAAElFTkSuQmCC">
+<link rel="icon" type="image/png" sizes="64x64" href="data:image/png;base64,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">
+<link rel="icon" type="image/png" sizes="128x128" href="data:image/png;base64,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">
+<link rel="icon" type="image/png" sizes="256x256" href="data:image/png;base64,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">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700&display=swap">
+<style>
+  /* Layout: top bar, one card per Claude Desktop profile (account, quota, open), then the Code-tab sessions table. */
+  :root {
+    color-scheme: light;
+    --font-body: "Be Vietnam Pro", "Segoe UI", system-ui, sans-serif;
+    --font-display: "Bricolage Grotesque", "Be Vietnam Pro", "Segoe UI", system-ui, sans-serif;
+    --font-mono: Consolas, "Cascadia Mono", monospace;
+    --bg: #eef1f6; --surface: #ffffff; --surface-2: #f5f7fb;
+    --ink: #142033; --ink-2: #4a5872; --muted: #7a869c; --line: #dde3ec; --track: #e5e9f1;
+    --accent: #3a5bd9; --accent-ink: #ffffff; --accent-soft: #e5ebfd;
+    --good: #1f9a63; --good-soft: #e1f4ea; --good-ink: #146c46;
+    --warn: #d08a1c; --warn-soft: #fbf0db; --warn-ink: #855510;
+    --crit: #d23f3f; --crit-soft: #fbe4e4; --crit-ink: #a12828;
+    --shadow: 0 10px 30px rgba(20, 32, 51, .12);
+    --backdrop: rgba(15, 22, 35, .45);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      color-scheme: dark;
+      --bg: #0e131b; --surface: #171f2a; --surface-2: #1d2633;
+      --ink: #e8edf5; --ink-2: #b3bdcc; --muted: #8592a6; --line: #2a3443; --track: #29323f;
+      --accent: #8ea6ff; --accent-ink: #0e131b; --accent-soft: #222e4c;
+      --good: #4cc38a; --good-soft: #15342a; --good-ink: #7ddbac;
+      --warn: #e7ab3f; --warn-soft: #372b14; --warn-ink: #f2c46d;
+      --crit: #f07474; --crit-soft: #3b1c1f; --crit-ink: #ff9d9d;
+      --shadow: 0 12px 34px rgba(0, 0, 0, .5);
+      --backdrop: rgba(0, 0, 0, .6);
+    }
+  }
+  :root[data-theme="dark"] {
+    color-scheme: dark;
+    --bg: #0e131b; --surface: #171f2a; --surface-2: #1d2633;
+    --ink: #e8edf5; --ink-2: #b3bdcc; --muted: #8592a6; --line: #2a3443; --track: #29323f;
+    --accent: #8ea6ff; --accent-ink: #0e131b; --accent-soft: #222e4c;
+    --good: #4cc38a; --good-soft: #15342a; --good-ink: #7ddbac;
+    --warn: #e7ab3f; --warn-soft: #372b14; --warn-ink: #f2c46d;
+    --crit: #f07474; --crit-soft: #3b1c1f; --crit-ink: #ff9d9d;
+    --shadow: 0 12px 34px rgba(0, 0, 0, .5);
+    --backdrop: rgba(0, 0, 0, .6);
+  }
+
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  html, body { margin: 0; }
+  body { background: var(--bg); color: var(--ink); font: 14px/1.5 var(--font-body);
+         padding-block: 18px 96px; padding-inline: 20px; -webkit-font-smoothing: antialiased; }
+  @media (max-width: 520px) { body { padding-inline: 16px; } }
+  .app { max-width: 1120px; margin: 0 auto; display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; }
+  svg.i { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 2;
+          stroke-linecap: round; stroke-linejoin: round; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  code { font-family: var(--font-mono); font-size: 12px; background: var(--surface-2); border: 1px solid var(--line);
+         border-radius: 6px; padding: 1px 6px; }
+
+  /* Top bar */
+  .top { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+  .brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
+  .logo { width: 34px; height: 34px; border-radius: 10px; background: var(--accent); color: var(--accent-ink); display: grid; place-items: center; }
+  .logo svg { width: 20px; height: 20px; }
+  h1 { font: 700 18px/1.15 var(--font-display); margin: 0; letter-spacing: -.01em; }
+  h2 { font: 700 15px/1.2 var(--font-display); margin: 0; letter-spacing: -.01em; }
+  .updated { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .updated.error { color: var(--crit-ink); }
+  .actions { margin-left: auto; display: flex; align-items: center; gap: 8px; }
+
+  .btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 34px; padding: 0 12px;
+         border-radius: 10px; border: 1px solid var(--line); background: var(--surface); color: var(--ink);
+         font: 500 13px/1 var(--font-body); cursor: pointer; white-space: nowrap; transition: border-color .15s, background .15s, transform .1s; }
+  .btn:hover { border-color: var(--muted); }
+  .btn:active { transform: translateY(1px); }
+  .btn:disabled { opacity: .55; cursor: not-allowed; }
+  .btn.icon { width: 34px; padding: 0; }
+  .btn.sm { height: 30px; padding: 0 10px; font-size: 12.5px; }
+  .btn.sm.icon { width: 30px; padding: 0; }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+  .btn.primary:hover { filter: brightness(1.07); }
+  .btn.quiet { border-color: transparent; background: transparent; color: var(--muted); }
+  .btn.quiet:hover { color: var(--ink); background: var(--surface-2); border-color: var(--line); }
+  .btn.danger { color: var(--crit-ink); }
+  .btn.danger.armed { background: var(--crit); border-color: var(--crit); color: #fff; }
+  .spin svg.i { animation: spin .8s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .banner { display: flex; gap: 10px; align-items: flex-start; padding: 12px 14px; border-radius: 14px; font-size: 13.5px; }
+  .banner p { margin: 0; }
+  .banner.crit { background: var(--crit-soft); color: var(--crit-ink); }
+  .banner.warn { background: var(--warn-soft); color: var(--warn-ink); }
+  .banner svg.i { margin-top: 2px; }
+
+  /* Profile cards */
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 14px; }
+  .card { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 16px;
+          display: flex; flex-direction: column; gap: 14px; transition: box-shadow .2s, border-color .2s; }
+  .card.lit { border-color: var(--good); box-shadow: 0 0 0 3px var(--good-soft); }
+  .card-head { display: flex; align-items: flex-start; gap: 10px; min-width: 0; }
+  .avatar { width: 38px; height: 38px; border-radius: 12px; flex: none; display: grid; place-items: center;
+            background: var(--accent-soft); color: var(--accent); font: 700 17px var(--font-display); text-transform: uppercase; }
+  .who { min-width: 0; display: grid; gap: 3px; flex: 1; }
+  .name { font-weight: 600; font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .chip { display: inline-flex; align-items: center; gap: 5px; width: fit-content; height: 22px; padding: 0 8px;
+          border-radius: 999px; font-size: 11.5px; font-weight: 600; white-space: nowrap; background: var(--surface-2); color: var(--ink-2); }
+  .chip.good { background: var(--good-soft); color: var(--good-ink); }
+  .chip.good::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--good); animation: pulse 1.6s ease-in-out infinite; }
+  .chip.warn { background: var(--warn-soft); color: var(--warn-ink); }
+  .card-tools { display: flex; gap: 2px; margin: -4px -6px 0 0; }
+
+  .acct { display: grid; gap: 6px; }
+  .label { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+  select { height: 34px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface-2); color: var(--ink);
+           font: 500 13px var(--font-body); padding: 0 10px; max-width: 100%; }
+  .acct-name { display: flex; align-items: center; gap: 4px; font-weight: 600; font-size: 14px; min-width: 0; margin: -4px 0; }
+  .uuid { font-family: var(--font-mono); font-size: 11.5px; color: var(--muted); }
+  .note { font-size: 12.5px; color: var(--ink-2); margin: 0; }
+  .note.warn { color: var(--warn-ink); }
+
+  .meters { display: grid; gap: 12px; }
+  .bar-meter { display: grid; gap: 6px; min-width: 0; }
+  .bar-top { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+  .bar-top .lbl { font-size: 12.5px; font-weight: 500; color: var(--ink-2); }
+  .bar-top .val { font: 700 19px/1 var(--font-display); font-variant-numeric: tabular-nums; letter-spacing: -.02em; }
+  .bar-top .val small { font: 600 12px var(--font-body); color: var(--muted); margin-left: 1px; }
+  .bar-track { height: 8px; border-radius: 999px; background: var(--track); overflow: hidden; }
+  .bar-fill { height: 100%; border-radius: 999px; transition: width .6s ease; }
+  .reset { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .source { font-size: 11.5px; color: var(--muted); }
+  .err { font-size: 12.5px; color: var(--crit-ink); background: var(--crit-soft); border-radius: 10px; padding: 8px 10px; word-break: break-word; }
+  .card-foot { margin-top: auto; display: grid; gap: 8px; }
+  .card-foot .row { display: flex; gap: 8px; }
+  .card-foot .row .btn:first-child { flex: 1; }
+  .card-foot .btn.sm { justify-self: start; }
+  .path { font-family: var(--font-mono); font-size: 11px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; direction: rtl; text-align: left; }
+
+  .empty { text-align: center; padding: 32px 16px; color: var(--ink-2); background: var(--surface);
+           border: 1px dashed var(--line); border-radius: 16px; }
+  .sk { background: var(--track); border-radius: 16px; min-height: 220px; animation: pulse 1.4s ease-in-out infinite; }
+  @keyframes pulse { 50% { opacity: .45; } }
+
+  /* Sessions */
+  .stack { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .section-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .section-head .count { font-size: 12.5px; color: var(--muted); }
+  .tools { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .tools label.check { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--ink-2); cursor: pointer; }
+  .search { margin-left: auto; height: 34px; width: 240px; max-width: 100%; border-radius: 10px; border: 1px solid var(--line);
+            background: var(--surface); color: var(--ink); font: 400 13px var(--font-body); padding: 0 12px; }
+  .search:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+  .table-wrap { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th { text-align: left; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; color: var(--muted);
+       padding: 10px 12px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+  td { padding: 10px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  tr:last-child td { border-bottom: 0; }
+  tbody tr { cursor: pointer; }
+  tbody tr:hover td { background: var(--surface-2); }
+  tbody tr.sel td { background: var(--accent-soft); }
+  td.c, th.c { width: 36px; padding-right: 0; }
+  input[type="checkbox"] { width: 16px; height: 16px; accent-color: var(--accent); cursor: pointer; margin: 0; }
+  .t-title { font-weight: 500; color: var(--ink); }
+  .t-cwd { font-family: var(--font-mono); font-size: 11.5px; color: var(--muted); word-break: break-all; }
+  .t-where { white-space: nowrap; color: var(--ink-2); }
+  .t-num { white-space: nowrap; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+  .tag { display: inline-block; font-size: 11px; font-weight: 600; padding: 1px 7px; border-radius: 999px; margin-left: 6px;
+         background: var(--surface-2); color: var(--muted); vertical-align: 1px; }
+  .tag.warn { background: var(--warn-soft); color: var(--warn-ink); }
+
+  /* Selection bar */
+  .selbar { position: fixed; left: 50%; bottom: 16px; transform: translateX(-50%); z-index: 30; display: flex; align-items: center;
+            gap: 10px; flex-wrap: wrap; padding: 10px 12px; border-radius: 14px; background: var(--surface); border: 1px solid var(--line);
+            box-shadow: var(--shadow); width: min(760px, calc(100vw - 32px)); }
+  .selbar strong { font-size: 13.5px; }
+  .selbar select { flex: 1; min-width: 200px; }
+  .selbar .why { flex-basis: 100%; font-size: 12.5px; color: var(--warn-ink); margin: 0; display: flex; align-items: center;
+                 gap: 10px; flex-wrap: wrap; }
+  .selbar .why span { flex: 1; min-width: 200px; }
+
+  /* Help */
+  .tip { border-radius: 12px; background: var(--surface); border: 1px solid var(--line); }
+  .tip summary { list-style: none; display: flex; align-items: center; gap: 8px; padding: 9px 12px; cursor: pointer;
+                 font-size: 13px; font-weight: 500; color: var(--ink-2); user-select: none; }
+  .tip summary::-webkit-details-marker { display: none; }
+  .tip summary > svg.i:first-child { color: var(--accent); }
+  .tip .chev { margin-left: auto; transition: transform .2s; color: var(--muted); }
+  .tip[open] .chev { transform: rotate(180deg); }
+  .tip-body { display: grid; gap: 8px; font-size: 13px; color: var(--ink-2); padding: 0 16px 14px 36px; }
+  .tip-body p { margin: 0; }
+  .tip-body ol { margin: 0; padding-left: 18px; display: grid; gap: 4px; }
+
+  /* Dialogs */
+  dialog { border: 1px solid var(--line); border-radius: 18px; background: var(--surface); color: var(--ink); padding: 22px;
+           width: min(460px, calc(100vw - 32px)); box-shadow: var(--shadow); }
+  dialog.wide { width: min(620px, calc(100vw - 32px)); }
+  dialog::backdrop { background: var(--backdrop); }
+  dialog h2 { font-size: 18px; margin-bottom: 4px; }
+  dialog .lead { margin: 0 0 16px; color: var(--ink-2); font-size: 13px; }
+  .form { display: grid; gap: 14px; }
+  .form label { display: grid; gap: 6px; font-size: 12.5px; font-weight: 600; color: var(--ink-2); }
+  .form input { height: 40px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface-2); color: var(--ink);
+                font: 400 14px var(--font-body); padding: 0 12px; width: 100%; }
+  .form input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+  .form-note { margin: -6px 0 0; font-size: 12px; font-weight: 400; color: var(--muted); }
+  .form-error { font-size: 13px; color: var(--crit-ink); background: var(--crit-soft); border-radius: 10px; padding: 9px 12px; }
+  .form-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 4px; }
+  .links { display: grid; gap: 10px; }
+  .link-row { display: grid; grid-template-columns: minmax(0, 1fr) 180px; gap: 10px; align-items: center; padding: 10px 12px;
+              border: 1px solid var(--line); border-radius: 12px; }
+  .link-row .where { font-size: 12px; color: var(--muted); }
+  .name-input { height: 36px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface-2); color: var(--ink);
+                font: 500 13px var(--font-body); padding: 0 10px; width: 100%; }
+  .name-input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+  @media (max-width: 520px) { .link-row { grid-template-columns: 1fr; } }
+
+  /* Toasts */
+  .toasts { position: fixed; left: 50%; top: 16px; transform: translateX(-50%); z-index: 50; display: grid; gap: 8px;
+            width: min(540px, calc(100vw - 32px)); }
+  .toast { display: flex; align-items: flex-start; gap: 10px; padding: 11px 12px 11px 14px; border-radius: 12px; background: var(--surface);
+           border: 1px solid var(--line); box-shadow: var(--shadow); font-size: 13px; animation: rise .2s ease-out; }
+  .toast > svg.i { margin-top: 2px; }
+  .toast.good > svg.i { color: var(--good); } .toast.crit > svg.i { color: var(--crit); } .toast.info > svg.i { color: var(--accent); }
+  .toast p { margin: 0; flex: 1; word-break: break-word; }
+  .toast .x { border: 0; background: transparent; color: var(--muted); cursor: pointer; padding: 2px; border-radius: 6px; }
+  .toast .act { height: 26px; font-size: 12px; }
+  @keyframes rise { from { opacity: 0; transform: translateY(-6px); } }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-open" viewBox="0 0 24 24"><path d="M14 4h6v6"/><path d="M20 4l-9 9"/><path d="M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></symbol>
+  <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></symbol>
+  <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/></symbol>
+  <symbol id="i-pen" viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13 7l4 4"/></symbol>
+  <symbol id="i-move" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="M13 6l6 6-6 6"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12l5 5 9-10"/></symbol>
+  <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 3l9.5 17h-19z"/><path d="M12 10v4M12 17.5v.01"/></symbol>
+  <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8v.01"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+  <symbol id="i-chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></symbol>
+  <symbol id="i-power" viewBox="0 0 24 24"><path d="M12 3v9"/><path d="M6.4 6.4a8 8 0 1 0 11.2 0"/></symbol>
+  <symbol id="i-windows" viewBox="0 0 24 24"><rect x="3" y="6" width="13" height="11" rx="2"/><path d="M8 3h11a2 2 0 0 1 2 2v9"/></symbol>
+</svg>
+
+<div class="app">
+  <header class="top">
+    <div class="brand">
+      <div class="logo"><svg class="i"><use href="#i-windows"/></svg></div>
+      <div>
+        <h1>Claude Desktop Accounts</h1>
+        <div class="updated" id="updated">Đang tải…</div>
+      </div>
+    </div>
+    <div class="actions">
+      <button class="btn icon" id="btn-refresh" title="Cập nhật"><svg class="i"><use href="#i-refresh"/></svg></button>
+      <button class="btn" id="btn-links"><svg class="i"><use href="#i-pen"/></svg>Đặt tên tài khoản</button>
+      <button class="btn primary" id="btn-add"><svg class="i"><use href="#i-plus"/></svg>Thêm profile</button>
+    </div>
+  </header>
+
+  <div id="banner"></div>
+
+  <section class="grid" id="profiles">
+    <div class="sk"></div><div class="sk"></div>
+  </section>
+
+  <section class="stack">
+    <div class="section-head">
+      <h2>Session ở tab Code</h2>
+      <span class="count" id="sess-count"></span>
+    </div>
+    <div id="suggest" class="stack"></div>
+    <div class="tools">
+      <select id="f-where" aria-label="Lọc theo nơi"></select>
+      <label class="check"><input type="checkbox" id="f-archived"> Hiện session đã lưu trữ</label>
+      <input class="search" id="f-q" type="search" placeholder="Tìm theo tiêu đề hoặc thư mục">
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr>
+          <th class="c"><input type="checkbox" id="sel-all" aria-label="Chọn tất cả"></th>
+          <th>Session</th><th>Ở đâu</th><th>Hoạt động</th><th>Lượt</th>
+        </tr></thead>
+        <tbody id="sessions"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <details class="tip">
+    <summary><svg class="i"><use href="#i-info"/></svg>Cách dùng<svg class="i chev"><use href="#i-chev"/></svg></summary>
+    <div class="tip-body">
+      <ol>
+        <li><strong>Thêm profile</strong> cho mỗi tài khoản phụ. App tạo thư mục <code>%APPDATA%\Claude-&lt;tên&gt;</code> và shortcut <code>Claude &lt;tên&gt;</code> ở Start Menu.</li>
+        <li>Lần đầu đăng nhập: tắt hẳn các cửa sổ Claude khác (khay hệ thống › Quit), rồi bấm <strong>Mở</strong> trên profile mới. Link đăng nhập <code>claude://</code> có thể mở nhầm vào cửa sổ đang chạy.</li>
+        <li><strong>Đặt tên tài khoản</strong> cho dễ nhận: Claude Desktop chỉ lưu mã tài khoản (accountUuid), không lưu email.</li>
+        <li>Quota là số Claude Desktop tự ghi lần gần nhất nó hiện usage. Muốn số mới thì mở profile đó và xem usage trong app.</li>
+        <li><strong>Chuyển session</strong>: chọn các dòng trong bảng, chọn nơi đến rồi bấm Chuyển. Cả profile nguồn và đích phải đang tắt. File cũ được backup trước khi chuyển.</li>
+      </ol>
+      <p>Nội dung hội thoại nằm ở <code>~/.claude/projects</code>, mọi profile dùng chung; chuyển session chỉ đổi nơi nó hiện ở sidebar.</p>
+      <p><button class="btn sm" id="btn-backups"><svg class="i"><use href="#i-folder"/></svg>Thư mục backup</button>
+         <button class="btn sm quiet" id="btn-quit"><svg class="i"><use href="#i-power"/></svg>Tắt server</button></p>
+    </div>
+  </details>
+</div>
+
+<div class="selbar" id="selbar" hidden>
+  <strong id="sel-n"></strong>
+  <select id="sel-target" aria-label="Chuyển tới"></select>
+  <button class="btn primary" id="btn-move"><svg class="i"><use href="#i-move"/></svg>Chuyển</button>
+  <button class="btn quiet icon" id="btn-unsel" title="Bỏ chọn"><svg class="i"><use href="#i-x"/></svg></button>
+  <div class="why" id="sel-why" hidden><span id="sel-why-text"></span>
+    <button class="btn sm danger" id="btn-close-busy"></button></div>
+</div>
+
+<dialog id="dlg-add">
+  <h2>Thêm profile</h2>
+  <p class="lead">Mỗi profile là một cửa sổ Claude Desktop riêng, đăng nhập một tài khoản.</p>
+  <form class="form" id="form-add" method="dialog">
+    <label>Tên profile
+      <input id="add-name" autocomplete="off" maxlength="40" placeholder="Work" required>
+    </label>
+    <p class="form-note">Chữ không dấu, số, <code>.</code> <code>-</code> <code>_</code>. Thường đặt theo tài khoản.</p>
+    <div class="form-error" id="add-err" hidden></div>
+    <div class="form-actions">
+      <button class="btn" type="button" data-close>Huỷ</button>
+      <button class="btn primary" type="submit" id="add-ok">Tạo</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="dlg-links" class="wide">
+  <h2>Đặt tên tài khoản</h2>
+  <p class="lead">Các tài khoản Claude thấy trong những profile trên máy. Claude Desktop chỉ lưu mã tài khoản, nên đặt tên (email, "Công ty"…) để dễ nhận. Tên lưu khi rời ô hoặc bấm Enter.</p>
+  <div class="links" id="links"></div>
+  <div class="form-actions" style="margin-top:16px"><button class="btn" type="button" data-close>Xong</button></div>
+</dialog>
+
+<div class="toasts" id="toasts" aria-live="polite"></div>
+
+<script>
+'use strict';
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const icon = (id) => `<svg class="i"><use href="#i-${id}"/></svg>`;
+const short = (uuid) => uuid ? uuid.slice(0, 8) : '';
+
+let data = null;
+const selected = new Set();   // keys "profileId|accountUuid|orgUuid|sessionId"
+const keyOf = (s) => `${s.profileId}|${s.accountUuid}|${s.orgUuid}|${s.sessionId}`;
+
+async function api(path, body) {
+  const init = body === undefined ? {} : { method: 'POST', headers: { 'content-type': 'application/json', 'x-claude-desktop-accounts': '1' }, body: JSON.stringify(body) };
+  const res = await fetch(path, init);
+  if (!res.ok && res.status !== 200) throw new Error(`HTTP ${res.status}`);
+  return res.json();
+}
+
+/* ---------- formatting ---------- */
+function ago(t) {
+  if (!t) return '';
+  const s = Math.max(0, Date.now() / 1000 - t);
+  if (s < 60) return 'vừa xong';
+  if (s < 3600) return `${Math.floor(s / 60)} phút trước`;
+  if (s < 86400) return `${Math.floor(s / 3600)} giờ trước`;
+  if (s < 86400 * 30) return `${Math.floor(s / 86400)} ngày trước`;
+  return new Date(t * 1000).toLocaleDateString('vi-VN');
+}
+function until(t) {
+  if (!t) return '';
+  const s = t - Date.now() / 1000;
+  if (s <= 0) return 'đã reset';
+  const d = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600), m = Math.floor(s % 3600 / 60);
+  return 'reset sau ' + (d ? `${d} ngày ${h} giờ` : h ? `${h} giờ ${m} phút` : `${Math.max(1, m)} phút`);
+}
+const clock = (t) => new Date(t * 1000).toLocaleString('vi-VN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' });
+const levelColor = (p) => (p >= 90 ? 'var(--crit)' : p >= 70 ? 'var(--warn)' : 'var(--good)');
+
+function profileLabel(p) { return p.isDefault ? 'Mặc định' : p.name; }
+// Without a name of its own, an account takes the name of the extra profile it is signed in to.
+function autoName(uuid) {
+  const p = data.profiles.find(x => !x.isDefault && x.accountUuid === uuid);
+  return p ? p.name : null;
+}
+function accountName(uuid) {
+  const a = data.accounts.find(x => x.uuid === uuid);
+  return (a && a.label) || autoName(uuid);
+}
+const findProfileById = (id) => data.profiles.find(x => x.id === id);
+// A session filed under an account its profile is no longer signed in to: left from an earlier sign-in, hidden in the sidebar.
+const isStale = (s) => { const p = findProfileById(s.profileId); return !p || p.accountUuid !== s.accountUuid; };
+function accountLabel(uuid) {
+  if (!uuid) return 'chưa đăng nhập';
+  return accountName(uuid) || `tài khoản ${short(uuid)}`;
+}
+
+/* ---------- profile cards ---------- */
+function bar(label, pct, reset) {
+  const p = Math.round(pct);
+  return `<div class="bar-meter">
+    <div class="bar-top"><span class="lbl">${label}</span><span class="val">${p}<small>%</small></span></div>
+    <div class="bar-track"><div class="bar-fill" style="width:${Math.min(100, p)}%;background:${levelColor(p)}"></div></div>
+    ${reset ? `<div class="reset">${until(reset)} · ${clock(reset)}</div>` : ''}
+  </div>`;
+}
+
+// Claude Desktop records the percentages it shows, without reset times, so the age of the sample is what tells
+// whether a number is still current (a 5-hour figure older than 5 hours has reset since).
+function quotaBlock(p) {
+  if (!p.signedIn) return '';
+  const acct = p.accounts.find(a => a.uuid === p.accountUuid);
+  const samples = (acct ? acct.orgs : []).map(o => p.lastSample[o]).filter(Boolean).sort((a, b) => b.t - a.t);
+  if (!samples.length) return `<p class="note">Chưa có số quota. Mở profile này và xem usage trong app, Claude Desktop sẽ ghi lại.</p>`;
+  const s = samples[0];
+  const age = Date.now() / 1000 - s.t;
+  return `<div class="meters">${bar('Phiên 5 giờ', s.fiveHour, 0)}${bar('Tuần', s.sevenDay, 0)}</div>
+    <div class="source">Claude Desktop ghi ${esc(ago(s.t))} (${clock(s.t)})${age > 5 * 3600 ? ' · phiên 5 giờ đã reset từ đó' : ''}</div>`;
+}
+
+function renderProfiles() {
+  const anyRunning = data.profiles.filter(p => p.pid);
+  $('#profiles').innerHTML = data.profiles.map(p => {
+    const running = Boolean(p.pid);
+    const others = anyRunning.filter(o => o.id !== p.id);
+    // The account's name only shows when it says something the profile name does not.
+    const nm = p.signedIn ? accountName(p.accountUuid) : null;
+    const pen = `<button class="btn sm icon quiet" data-name="${esc(p.accountUuid)}" title="Đặt tên riêng cho tài khoản này">${icon('pen')}</button>`;
+    const acct = !p.exists
+      ? `<p class="note warn">Thư mục profile không còn.</p>`
+      : p.signedIn
+        ? nm && nm !== profileLabel(p)
+          ? `<div class="acct"><span class="label">Tài khoản</span>
+               <div class="acct-name">${esc(nm)}${pen}</div>
+               <span class="uuid" title="accountUuid">${esc(p.accountUuid)}</span></div>`
+          : `<div class="acct"><span class="label">Tài khoản</span>
+               <div class="acct-name"><span class="uuid" title="accountUuid">${esc(p.accountUuid)}</span>${pen}</div></div>`
+        : `<p class="note">Chưa đăng nhập.</p>`;
+    const loginWarn = !p.signedIn && !running && others.length
+      ? `<p class="note warn">Đang mở: ${others.map(o => esc(profileLabel(o))).join(', ')}. Tắt hẳn trước khi đăng nhập profile này, vì link đăng nhập sẽ về cửa sổ đang mở.</p>
+         <button class="btn sm danger" data-close="${esc(others.map(o => o.id).join(','))}">${icon('power')}Tắt ${esc(others.map(profileLabel).join(', '))}</button>` : '';
+    const tools = `<div class="card-tools">
+        <button class="btn sm icon quiet" data-reveal="${esc(p.id)}" title="Mở thư mục profile">${icon('folder')}</button>
+        ${p.isDefault ? '' : `<button class="btn sm icon quiet danger" data-remove="${esc(p.id)}" title="Xoá profile">${icon('trash')}</button>`}
+      </div>`;
+    return `<article class="card${running ? ' lit' : ''}">
+      <div class="card-head">
+        <div class="avatar">${esc(profileLabel(p)[0])}</div>
+        <div class="who">
+          <div class="name" title="${esc(profileLabel(p))}">${esc(profileLabel(p))}</div>
+          ${running ? '<span class="chip good">Đang mở</span>' : '<span class="chip">Đang tắt</span>'}
+        </div>
+        ${tools}
+      </div>
+      ${acct}
+      ${quotaBlock(p)}
+      <div class="card-foot">
+        ${loginWarn}
+        <div class="row">
+          <button class="btn ${running ? '' : 'primary'}" data-open="${esc(p.id)}" ${data.appFound && p.exists ? '' : 'disabled'}>
+            ${icon('open')}${running ? 'Đưa lên trước' : p.signedIn ? 'Mở' : 'Mở để đăng nhập'}</button>
+          ${running ? `<button class="btn danger" data-close="${esc(p.id)}" title="Tắt hẳn, như Quit ở khay hệ thống">${icon('power')}Tắt</button>` : ''}
+        </div>
+        <div class="path" title="${esc(p.dir)}">${esc(p.dir)}</div>
+      </div>
+    </article>`;
+  }).join('');
+}
+
+/* ---------- sessions ---------- */
+function whereLabel(s) {
+  const p = findProfileById(s.profileId);
+  return `${p ? profileLabel(p) : s.profileId} · ${accountLabel(s.accountUuid)}${isStale(s) ? ' (đăng nhập cũ)' : ''}`;
+}
+
+// Where a stale session belongs: the profile now signed in to its account, in the same org when it has it.
+function homeFor(s) {
+  for (const p of data.profiles) {
+    if (p.id === s.profileId || p.accountUuid !== s.accountUuid) continue;
+    const acct = p.accounts.find(a => a.uuid === p.accountUuid);
+    if (!acct || !acct.orgs.length) continue;
+    return { profile: p, value: `${p.id}|${p.accountUuid}|${acct.orgs.includes(s.orgUuid) ? s.orgUuid : acct.orgs[0]}` };
+  }
+  return null;
+}
+
+function renderSuggest() {
+  const groups = new Map();
+  for (const s of data.sessions) {
+    if (!isStale(s)) continue;
+    const home = homeFor(s);
+    if (!home) continue;
+    const k = `${s.profileId}|${s.accountUuid}|${home.value}`;
+    if (!groups.has(k)) groups.set(k, { from: findProfileById(s.profileId), to: home.profile, target: home.value, uuid: s.accountUuid, keys: [] });
+    groups.get(k).keys.push(keyOf(s));
+  }
+  $('#suggest').innerHTML = [...groups.values()].map((g, i) => `<div class="banner warn">${icon('info')}
+    <p><strong>${g.keys.length} session</strong> của ${esc(accountLabel(g.uuid))} còn nằm trong profile ${esc(g.from ? profileLabel(g.from) : '?')} từ lần đăng nhập trước, sidebar không hiện.</p>
+    <button class="btn sm" data-suggest="${i}">${icon('move')}Chọn để chuyển sang ${esc(profileLabel(g.to))}</button></div>`).join('');
+  $('#suggest').onclick = (e) => {
+    const b = e.target.closest('[data-suggest]');
+    if (!b) return;
+    const g = [...groups.values()][Number(b.dataset.suggest)];
+    selected.clear(); g.keys.forEach(k => selected.add(k));
+    $('#f-where').value = ''; $('#f-archived').checked = true;
+    renderSessions();
+    $('#sel-target').value = g.target;
+    updateMoveState();
+  };
+}
+
+function visibleSessions() {
+  const where = $('#f-where').value, q = $('#f-q').value.trim().toLowerCase(), arch = $('#f-archived').checked;
+  return data.sessions.filter(s => {
+    if (!arch && s.archived) return false;
+    if (where && `${s.profileId}|${s.accountUuid}` !== where) return false;
+    if (q && !(s.title.toLowerCase().includes(q) || s.cwd.toLowerCase().includes(q))) return false;
+    return true;
+  });
+}
+
+function renderWhereFilter() {
+  const sel = $('#f-where'), cur = sel.value;
+  const groups = new Map();
+  for (const s of data.sessions) {
+    const k = `${s.profileId}|${s.accountUuid}`;
+    groups.set(k, (groups.get(k) || 0) + 1);
+  }
+  sel.innerHTML = `<option value="">Mọi profile (${data.sessions.length})</option>` +
+    [...groups].map(([k, n]) => { const [pid, acc] = k.split('|'); return `<option value="${esc(k)}">${esc(whereLabel({ profileId: pid, accountUuid: acc }))} (${n})</option>`; }).join('');
+  if ([...sel.options].some(o => o.value === cur)) sel.value = cur;
+}
+
+function renderSessions() {
+  const list = visibleSessions();
+  const live = new Set(data.sessions.map(keyOf));
+  for (const k of [...selected]) if (!live.has(k)) selected.delete(k);
+  $('#sess-count').textContent = `${list.length} / ${data.sessions.length}`;
+  $('#sessions').innerHTML = list.length ? list.map(s => {
+    const k = keyOf(s), on = selected.has(k);
+    return `<tr data-key="${esc(k)}" class="${on ? 'sel' : ''}">
+      <td class="c"><input type="checkbox" ${on ? 'checked' : ''} aria-label="Chọn"></td>
+      <td><div class="t-title">${esc(s.title || '(chưa có tiêu đề)')}${s.archived ? '<span class="tag">lưu trữ</span>' : ''}${s.hasTranscript ? '' : '<span class="tag warn" title="Không thấy transcript trong ~/.claude/projects">thiếu transcript</span>'}</div>
+          <div class="t-cwd">${esc(s.cwd)}</div></td>
+      <td class="t-where">${esc(whereLabel(s))}</td>
+      <td class="t-num" title="${s.lastActivityAt ? esc(clock(s.lastActivityAt)) : ''}">${esc(ago(s.lastActivityAt))}</td>
+      <td class="t-num">${s.turns}</td>
+    </tr>`;
+  }).join('') : `<tr><td colspan="5" style="text-align:center;color:var(--muted);padding:28px;cursor:default">Không có session nào.</td></tr>`;
+  const allOn = list.length > 0 && list.every(s => selected.has(keyOf(s)));
+  $('#sel-all').checked = allOn;
+  $('#sel-all').indeterminate = !allOn && list.some(s => selected.has(keyOf(s)));
+  renderSelbar();
+}
+
+// Only the account each profile is signed in to: sessions filed under any other account do not show in its sidebar.
+function targets() {
+  const out = [];
+  for (const p of data.profiles) {
+    if (!p.exists || !p.signedIn) continue;
+    const a = p.accounts.find(x => x.uuid === p.accountUuid);
+    const acctName = accountLabel(p.accountUuid);
+    const name = acctName === profileLabel(p) ? acctName : `${profileLabel(p)} · ${acctName}`;
+    if (!a || !a.orgs.length) { out.push({ value: '', label: `${name} (mở tab Code của profile này một lần trước)`, disabled: true }); continue; }
+    for (const o of a.orgs) out.push({ value: `${p.id}|${a.uuid}|${o}`, label: `${name}${a.orgs.length > 1 ? ` · org ${short(o)}` : ''}` });
+  }
+  return out;
+}
+
+function renderSelbar() {
+  const n = selected.size;
+  $('#selbar').hidden = n === 0;
+  if (!n) return;
+  $('#sel-n').textContent = `Đã chọn ${n}`;
+  const sel = $('#sel-target'), cur = sel.value;
+  const ts = targets();
+  sel.innerHTML = '<option value="">Chuyển tới…</option>' + ts.map(t => `<option value="${esc(t.value)}"${t.disabled ? ' disabled' : ''}>${esc(t.label)}</option>`).join('');
+  if (cur && ts.some(t => t.value === cur)) sel.value = cur;
+  updateMoveState();
+}
+
+function updateMoveState() {
+  const t = $('#sel-target').value;
+  let busy = [];
+  if (t) {
+    const ids = new Set([t.split('|')[0], ...[...selected].map(k => k.split('|')[0])]);
+    busy = data.profiles.filter(p => ids.has(p.id) && p.pid);
+  }
+  $('#sel-why').hidden = !busy.length;
+  if (busy.length) {
+    const names = busy.map(profileLabel).join(', ');
+    $('#sel-why-text').textContent = `${names} đang mở. Phải tắt hẳn trước khi chuyển, app đang mở sẽ ghi đè danh sách session.`;
+    const b = $('#btn-close-busy');
+    b.innerHTML = `${icon('power')}Tắt ${esc(names)}`;
+    b.dataset.close = busy.map(p => p.id).join(',');
+  }
+  $('#btn-move').disabled = !t || busy.length > 0;
+}
+
+/* closing profiles: two clicks, since it ends the Code-tab sessions running in them */
+function armed(btn, msg) {
+  if (btn.classList.contains('armed')) return true;
+  btn.classList.add('armed');
+  setTimeout(() => btn.classList.remove('armed'), 4000);
+  toast('info', msg);
+  return false;
+}
+async function closeProfiles(btn) {
+  const ids = btn.dataset.close.split(',');
+  const names = ids.map(id => { const p = data.profiles.find(x => x.id === id); return p ? profileLabel(p) : id; }).join(', ');
+  if (!armed(btn, `Bấm lần nữa để tắt hẳn <strong>${esc(names)}</strong>. Các phiên Claude Code đang chạy trong cửa sổ đó sẽ dừng.`)) return;
+  btn.disabled = true;
+  try {
+    const r = await api('/api/close', { profileIds: ids });
+    if (!r.ok) return toast('crit', errText(r));
+    toast('good', `Đã tắt ${esc(names)}.`);
+    await load(false);
+  } finally { btn.disabled = false; }
+}
+$('#btn-close-busy').onclick = (e) => closeProfiles(e.currentTarget);
+
+/* ---------- load ---------- */
+let loading = false;
+async function load(force) {
+  if (loading) return;
+  loading = true;
+  $('#btn-refresh').classList.add('spin');
+  try {
+    data = await api('/api/overview' + (force ? '?force=1' : ''));
+    $('#updated').textContent = 'Cập nhật ' + new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+    $('#updated').classList.remove('error');
+    $('#banner').innerHTML = data.appFound ? '' :
+      `<div class="banner crit">${icon('alert')}<p>Không thấy Claude Desktop bản Microsoft Store (<code>claude-desktop.exe</code> trong WindowsApps). Cài từ Microsoft Store hoặc claude.ai/download rồi bấm cập nhật.</p></div>`;
+    renderProfiles(); renderWhereFilter(); renderSuggest(); renderSessions();
+    if ($('#dlg-links').open) renderLinks();
+  } catch (e) {
+    $('#updated').textContent = 'Không kết nối được server: ' + e.message;
+    $('#updated').classList.add('error');
+  } finally {
+    loading = false;
+    $('#btn-refresh').classList.remove('spin');
+  }
+}
+
+/* ---------- toasts ---------- */
+function toast(kind, html, action) {
+  const el = document.createElement('div');
+  el.className = `toast ${kind}`;
+  el.innerHTML = `${icon(kind === 'good' ? 'check' : kind === 'crit' ? 'alert' : 'info')}<p>${html}</p>${action ? `<button class="btn sm act">${esc(action.label)}</button>` : ''}<button class="x" aria-label="Đóng">${icon('x')}</button>`;
+  el.querySelector('.x').onclick = () => el.remove();
+  if (action) el.querySelector('.act').onclick = () => { action.run(); el.remove(); };
+  $('#toasts').appendChild(el);
+  setTimeout(() => el.remove(), kind === 'crit' ? 12000 : 7000);
+}
+const ERR = {
+  running: (d) => `Tắt hẳn ${esc((d || []).map(id => id === 'default' ? 'Mặc định' : id).join(', '))} trước (khay hệ thống › Quit).`,
+  bad_target: () => 'Nơi đến không hợp lệ. Mở profile đó, vào tab Code một lần rồi thử lại.',
+  bad_name: () => 'Tên chỉ gồm chữ không dấu, số, . - _ (tối đa 40 ký tự).',
+  exists: () => 'Đã có profile tên này.',
+  not_found: () => 'Không tìm thấy, bấm cập nhật rồi thử lại.',
+};
+const errText = (r) => (ERR[r.code] ? ERR[r.code](r.detail) : esc(r.detail || r.code || 'Lỗi không rõ'));
+
+/* ---------- events ---------- */
+$('#btn-refresh').onclick = () => load(true);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) load(false); });
+setInterval(() => { if (!document.hidden) load(false); }, 30000);
+
+$('#profiles').addEventListener('click', async (e) => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  if (b.dataset.open) {
+    const r = await api('/api/open', { profileId: b.dataset.open });
+    if (!r.ok) return toast('crit', errText(r));
+    setTimeout(() => load(false), 2500);
+  } else if (b.dataset.close) {
+    closeProfiles(b);
+  } else if (b.dataset.name) {
+    openNames(b.dataset.name);
+  } else if (b.dataset.reveal) {
+    api('/api/reveal', { profileId: b.dataset.reveal });
+  } else if (b.dataset.remove) {
+    if (!b.classList.contains('armed')) {
+      b.classList.add('armed'); b.title = 'Bấm lần nữa để xoá (thư mục vào Thùng rác)';
+      setTimeout(() => { b.classList.remove('armed'); b.title = 'Xoá profile'; }, 4000);
+      return toast('info', `Bấm lần nữa để xoá profile <strong>${esc(b.dataset.remove)}</strong>. Shortcut bị xoá, thư mục vào Thùng rác.`);
+    }
+    const r = await api('/api/remove', { profileId: b.dataset.remove });
+    if (!r.ok) return toast('crit', errText(r));
+    toast('good', `Đã xoá profile ${esc(b.dataset.remove)}. Thư mục nằm trong Thùng rác.`);
+    load(false);
+  }
+});
+
+$('#sessions').addEventListener('click', (e) => {
+  const tr = e.target.closest('tr[data-key]');
+  if (!tr) return;
+  const k = tr.dataset.key;
+  if (selected.has(k)) selected.delete(k); else selected.add(k);
+  renderSessions();
+});
+$('#sel-all').onchange = (e) => {
+  for (const s of visibleSessions()) { if (e.target.checked) selected.add(keyOf(s)); else selected.delete(keyOf(s)); }
+  renderSessions();
+};
+['#f-where', '#f-archived'].forEach(s => $(s).addEventListener('change', renderSessions));
+$('#f-q').addEventListener('input', renderSessions);
+$('#btn-unsel').onclick = () => { selected.clear(); renderSessions(); };
+$('#sel-target').onchange = updateMoveState;
+
+$('#btn-move').onclick = async () => {
+  const [profileId, accountUuid, orgUuid] = $('#sel-target').value.split('|');
+  const items = [...selected].map(k => { const [p, a, o, s] = k.split('|'); return { profileId: p, accountUuid: a, orgUuid: o, sessionId: s }; });
+  $('#btn-move').disabled = true;
+  try {
+    const r = await api('/api/move', { items, target: { profileId, accountUuid, orgUuid } });
+    if (!r.ok) return toast('crit', errText(r));
+    const skip = r.skipped.length ? ` Bỏ qua ${r.skipped.length} (đã ở đó hoặc trùng).` : '';
+    toast('good', `Đã chuyển ${r.moved} session.${skip}`, r.backup ? { label: 'Xem backup', run: () => api('/api/reveal', { backups: true }) } : null);
+    selected.clear();
+    await load(false);
+  } finally { updateMoveState(); }
+};
+
+/* add profile */
+const dlgAdd = $('#dlg-add');
+$('#btn-add').onclick = () => { $('#add-name').value = ''; $('#add-err').hidden = true; dlgAdd.showModal(); $('#add-name').focus(); };
+$('#form-add').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const name = $('#add-name').value.trim();
+  $('#add-ok').disabled = true;
+  try {
+    const r = await api('/api/create', { name });
+    if (!r.ok) { $('#add-err').innerHTML = errText(r); $('#add-err').hidden = false; return; }
+    dlgAdd.close();
+    toast('good', `Đã tạo profile <strong>${esc(name)}</strong> và shortcut “Claude ${esc(name)}” ở Start Menu. Tắt các cửa sổ Claude khác rồi bấm <strong>Mở để đăng nhập</strong>.`);
+    load(false);
+  } finally { $('#add-ok').disabled = false; }
+});
+document.querySelectorAll('[data-close]').forEach(b => { b.onclick = () => b.closest('dialog').close(); });
+
+/* account names */
+function renderLinks() {
+  // Re-rendering while typing would drop the text, so leave the rows alone when one has focus.
+  if ($('#links').contains(document.activeElement)) return;
+  $('#links').innerHTML = data.accounts.length ? data.accounts.map(a => {
+    const where = a.profiles.map(id => { const p = data.profiles.find(x => x.id === id); const on = p && p.accountUuid === a.uuid; return esc((p ? profileLabel(p) : id) + (on ? ' (đang đăng nhập)' : '')); }).join(', ');
+    const n = data.sessions.filter(s => s.accountUuid === a.uuid).length;
+    return `<div class="link-row"><div><div class="uuid" style="color:var(--ink)">${esc(a.uuid)}</div>
+      <div class="where">Profile: ${where} · ${n} session</div></div>
+      <input class="name-input" data-name="${esc(a.uuid)}" value="${esc(a.label || '')}" maxlength="40" placeholder="${esc(autoName(a.uuid) || 'Tên tài khoản')}" aria-label="Tên tài khoản ${esc(short(a.uuid))}"></div>`;
+  }).join('') : '<p class="note">Chưa thấy tài khoản nào. Mở một profile và đăng nhập trước.</p>';
+}
+function openNames(focusUuid) {
+  if (!data) return;
+  renderLinks();
+  $('#dlg-links').showModal();
+  const el = focusUuid && $(`#links input[data-name="${CSS.escape(focusUuid)}"]`);
+  if (el) { el.focus(); el.select(); }
+}
+$('#btn-links').onclick = () => openNames();
+async function saveName(input) {
+  const a = data.accounts.find(x => x.uuid === input.dataset.name);
+  const label = input.value.trim();
+  if (!a || (a.label || '') === label) return;
+  const r = await api('/api/label', { accountUuid: a.uuid, label });
+  if (!r.ok) return toast('crit', errText(r));
+  a.label = label || null;
+  renderProfiles(); renderWhereFilter(); renderSuggest(); renderSessions();
+}
+$('#links').addEventListener('change', (e) => { if (e.target.matches('input[data-name]')) saveName(e.target); });
+$('#links').addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.matches('input[data-name]')) { e.preventDefault(); e.target.blur(); } });
+
+$('#btn-backups').onclick = async () => { const r = await api('/api/reveal', { backups: true }); if (!r.ok) toast('info', 'Chưa có backup nào.'); };
+$('#btn-quit').onclick = async () => { await api('/api/quit', {}); $('#updated').textContent = 'Server đã tắt. Mở lại bằng shortcut Claude Desktop Accounts.'; };
+
+load(false);
+</script>
+</body>
+</html>
