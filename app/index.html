@@ -417,7 +417,7 @@ function accountLabel(uuid) {
 
 /* ---------- profile cards ---------- */
 function bar(label, pct, reset) {
-  const p = Math.round(pct);
+  const p = Number.isFinite(pct) ? Math.round(pct) : 0;   // a limit the plan doesn't have comes as no number
   return `<div class="bar-meter">
     <div class="bar-top"><span class="lbl">${label}</span><span class="val">${p}<small>%</small></span></div>
     <div class="bar-track"><div class="bar-fill" style="width:${Math.min(100, p)}%;background:${levelColor(p)}"></div></div>
@@ -435,7 +435,7 @@ function quotaBlock(p) {
   const s = samples[0];
   const age = Date.now() / 1000 - s.t;
   return `<div class="meters">${bar('Phiên 5 giờ', s.fiveHour, 0)}${bar('Tuần', s.sevenDay, 0)}</div>
-    <div class="source">Claude Desktop ghi ${esc(ago(s.t))} (${clock(s.t)})${age > 5 * 3600 ? ' · phiên 5 giờ đã reset từ đó' : ''}</div>`;
+    <div class="source">Claude Desktop ghi ${esc(ago(s.t))} (${clock(s.t)})${age > 5 * 3600 && Number.isFinite(s.fiveHour) ? ' · phiên 5 giờ đã reset từ đó' : ''}</div>`;
 }
 
 function renderProfiles() {
