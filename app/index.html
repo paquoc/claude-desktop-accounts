@@ -103,6 +103,7 @@
   .banner.crit { background: var(--crit-soft); color: var(--crit-ink); }
   .banner.warn { background: var(--warn-soft); color: var(--warn-ink); }
   .banner svg.i { margin-top: 2px; }
+  .banner a { color: inherit; font-weight: 600; }
 
   /* Profile cards */
   .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 14px; }
@@ -305,9 +306,9 @@
     <summary><svg class="i"><use href="#i-info"/></svg>Cách dùng<svg class="i chev"><use href="#i-chev"/></svg></summary>
     <div class="tip-body">
       <ol>
-        <li><strong>Thêm profile</strong> cho mỗi tài khoản phụ. App tạo thư mục <code>%APPDATA%\Claude-&lt;tên&gt;</code> và shortcut <code>Claude &lt;tên&gt;</code> ở Start Menu.</li>
+        <li><strong>Thêm profile</strong> cho mỗi tài khoản phụ; acc đã từng đăng nhập thì chọn ở ô <em>Dành cho tài khoản</em>. App tạo thư mục <code>%APPDATA%\Claude-&lt;tên&gt;</code> và shortcut <code>Claude &lt;tên&gt;</code> ở Start Menu.</li>
         <li>Lần đầu đăng nhập: tắt hẳn các cửa sổ Claude khác (khay hệ thống › Quit), rồi bấm <strong>Mở</strong> trên profile mới. Link đăng nhập <code>claude://</code> có thể mở nhầm vào cửa sổ đang chạy.</li>
-        <li><strong>Đặt tên tài khoản</strong> cho dễ nhận: Claude Desktop chỉ lưu mã tài khoản (accountUuid), không lưu email.</li>
+        <li>Tài khoản hiện theo email khi app tìm thấy, không thì theo mã (accountUuid). <strong>Đặt tên tài khoản</strong> để đổi tên hiển thị.</li>
         <li>Quota là số Claude Desktop tự ghi lần gần nhất nó hiện usage. Muốn số mới thì mở profile đó và xem usage trong app.</li>
         <li><strong>Chuyển session</strong>: chọn các dòng trong bảng, chọn nơi đến rồi bấm Chuyển. Cả profile nguồn và đích phải đang tắt. File cũ được backup trước khi chuyển.</li>
       </ol>
@@ -331,6 +332,10 @@
   <h2>Thêm profile</h2>
   <p class="lead">Mỗi profile là một cửa sổ Claude Desktop riêng, đăng nhập một tài khoản.</p>
   <form class="form" id="form-add" method="dialog">
+    <label>Dành cho tài khoản
+      <select id="add-acct"></select>
+    </label>
+    <p class="form-note" id="add-acct-note">Chọn một tài khoản đã từng đăng nhập trên máy: tên profile tự điền, và app báo nếu bạn đăng nhập nhầm tài khoản khác.</p>
     <label>Tên profile
       <input id="add-name" autocomplete="off" maxlength="40" placeholder="Work" required>
     </label>
@@ -345,7 +350,7 @@
 
 <dialog id="dlg-links" class="wide">
   <h2>Đặt tên tài khoản</h2>
-  <p class="lead">Các tài khoản Claude thấy trong những profile trên máy. Claude Desktop chỉ lưu mã tài khoản, nên đặt tên (email, "Công ty"…) để dễ nhận. Tên lưu khi rời ô hoặc bấm Enter.</p>
+  <p class="lead">Các tài khoản Claude thấy trong những profile trên máy. Email lấy từ cache của tài khoản đang đăng nhập và từ Claude Code, nên acc đăng nhập từ trước khi có tính năng này có thể chưa có. Đặt tên riêng nếu muốn; tên lưu khi rời ô hoặc bấm Enter.</p>
   <div class="links" id="links"></div>
   <div class="form-actions" style="margin-top:16px"><button class="btn" type="button" data-close>Xong</button></div>
 </dialog>
@@ -391,8 +396,10 @@ const clock = (t) => new Date(t * 1000).toLocaleString('vi-VN', { hour: '2-digit
 const levelColor = (p) => (p >= 90 ? 'var(--crit)' : p >= 70 ? 'var(--warn)' : 'var(--good)');
 
 function profileLabel(p) { return p.isDefault ? 'Mặc định' : p.name; }
-// Without a name of its own, an account takes the name of the extra profile it is signed in to.
+// Without a name of its own, an account shows its email, else the name of the extra profile it is signed in to.
 function autoName(uuid) {
+  const a = data.accounts.find(x => x.uuid === uuid);
+  if (a && a.email) return a.email;
   const p = data.profiles.find(x => !x.isDefault && x.accountUuid === uuid);
   return p ? p.name : null;
 }
@@ -448,7 +455,11 @@ function renderProfiles() {
                <span class="uuid" title="accountUuid">${esc(p.accountUuid)}</span></div>`
           : `<div class="acct"><span class="label">Tài khoản</span>
                <div class="acct-name"><span class="uuid" title="accountUuid">${esc(p.accountUuid)}</span>${pen}</div></div>`
-        : `<p class="note">Chưa đăng nhập.</p>`;
+        : p.intendedUuid
+          ? `<p class="note">Chưa đăng nhập. Dành cho <strong>${esc(accountLabel(p.intendedUuid))}</strong>.</p>`
+          : `<p class="note">Chưa đăng nhập.</p>`;
+    const wrongAcct = p.signedIn && p.intendedUuid && p.intendedUuid !== p.accountUuid
+      ? `<p class="note warn">Profile này dành cho ${esc(accountLabel(p.intendedUuid))} nhưng đang đăng nhập tài khoản khác. Đăng xuất trong app rồi đăng nhập lại đúng tài khoản.</p>` : '';
     const loginWarn = !p.signedIn && !running && others.length
       ? `<p class="note warn">Đang mở: ${others.map(o => esc(profileLabel(o))).join(', ')}. Tắt hẳn trước khi đăng nhập profile này, vì link đăng nhập sẽ về cửa sổ đang mở.</p>
          <button class="btn sm danger" data-close="${esc(others.map(o => o.id).join(','))}">${icon('power')}Tắt ${esc(others.map(profileLabel).join(', '))}</button>` : '';
@@ -466,6 +477,7 @@ function renderProfiles() {
         ${tools}
       </div>
       ${acct}
+      ${wrongAcct}
       ${quotaBlock(p)}
       <div class="card-foot">
         ${loginWarn}
@@ -643,7 +655,7 @@ async function load(force) {
     $('#updated').textContent = 'Cập nhật ' + new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
     $('#updated').classList.remove('error');
     $('#banner').innerHTML = data.appFound ? '' :
-      `<div class="banner crit">${icon('alert')}<p>Không thấy Claude Desktop bản Microsoft Store (<code>claude-desktop.exe</code> trong WindowsApps). Cài từ Microsoft Store hoặc claude.ai/download rồi bấm cập nhật.</p></div>`;
+      `<div class="banner crit">${icon('alert')}<p>Không thấy Claude Desktop bản Microsoft Store (<code>claude-desktop.exe</code> trong WindowsApps). Cài từ <a href="ms-windows-store://search/?query=Claude">Microsoft Store</a> hoặc <a href="https://claude.ai/download" target="_blank" rel="noopener">claude.ai/download</a> rồi bấm cập nhật.</p></div>`;
     renderProfiles(); renderWhereFilter(); renderSuggest(); renderSessions();
     if ($('#dlg-links').open) renderLinks();
   } catch (e) {
@@ -737,16 +749,58 @@ $('#btn-move').onclick = async () => {
 
 /* add profile */
 const dlgAdd = $('#dlg-add');
-$('#btn-add').onclick = () => { $('#add-name').value = ''; $('#add-err').hidden = true; dlgAdd.showModal(); $('#add-name').focus(); };
+// A profile name from the account's email (or its own name): ASCII letters, digits, . - _ as the server accepts.
+function nameFor(uuid) {
+  const a = data.accounts.find(x => x.uuid === uuid);
+  const src = (a && a.email ? a.email.split('@')[0] : accountName(uuid)) || short(uuid);
+  const base = src.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[đĐ]/g, 'd')
+    .replace(/[^\w.-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 36) || short(uuid);
+  const taken = new Set(data.profiles.map(p => p.id.toLowerCase()));
+  let name = base;
+  for (let i = 2; taken.has(name.toLowerCase()) || name.toLowerCase() === 'data'; i++) name = `${base}-${i}`;
+  return name;
+}
+// Accounts seen on this machine, those without a profile of their own first.
+function renderAddAccounts() {
+  const own = (uuid) => data.profiles.some(p => !p.isDefault && (p.accountUuid === uuid || p.intendedUuid === uuid));
+  const list = [...data.accounts].sort((x, y) => own(x.uuid) - own(y.uuid));
+  $('#add-acct').innerHTML = '<option value="">Tài khoản khác / chưa từng đăng nhập</option>' + list.map(a => {
+    const name = accountName(a.uuid) || `tài khoản ${short(a.uuid)}`;
+    const where = data.profiles.filter(p => p.accountUuid === a.uuid).map(profileLabel);
+    const tail = where.length ? ` (đang đăng nhập ở ${where.join(', ')})` : own(a.uuid) ? ' (đã có profile)' : '';
+    return `<option value="${esc(a.uuid)}">${esc(name + tail)}</option>`;
+  }).join('');
+}
+let autoFilled = '';
+$('#add-acct').onchange = () => {
+  const uuid = $('#add-acct').value;
+  const input = $('#add-name');
+  // Leave a name the user typed alone; replace only an empty or auto-filled one.
+  if (!input.value.trim() || input.value === autoFilled) input.value = autoFilled = uuid ? nameFor(uuid) : '';
+  const a = data.accounts.find(x => x.uuid === uuid);
+  $('#add-acct-note').textContent = !uuid
+    ? 'Chọn một tài khoản đã từng đăng nhập trên máy: tên profile tự điền, và app báo nếu bạn đăng nhập nhầm tài khoản khác.'
+    : a && a.email ? `Khi mở profile, đăng nhập bằng ${a.email}.`
+    : `Chưa biết email của tài khoản ${short(uuid)}. Đăng nhập xong app sẽ báo có đúng tài khoản này không.`;
+};
+$('#btn-add').onclick = () => {
+  $('#add-name').value = ''; autoFilled = ''; $('#add-err').hidden = true;
+  if (data) renderAddAccounts();
+  $('#add-acct').onchange();
+  dlgAdd.showModal(); $('#add-acct').focus();
+};
 $('#form-add').addEventListener('submit', async (e) => {
   e.preventDefault();
   const name = $('#add-name').value.trim();
+  const accountUuid = $('#add-acct').value || undefined;
   $('#add-ok').disabled = true;
   try {
-    const r = await api('/api/create', { name });
+    const r = await api('/api/create', { name, accountUuid });
     if (!r.ok) { $('#add-err').innerHTML = errText(r); $('#add-err').hidden = false; return; }
     dlgAdd.close();
-    toast('good', `Đã tạo profile <strong>${esc(name)}</strong> và shortcut “Claude ${esc(name)}” ở Start Menu. Tắt các cửa sổ Claude khác rồi bấm <strong>Mở để đăng nhập</strong>.`);
+    const a = accountUuid && data.accounts.find(x => x.uuid === accountUuid);
+    const who = a && a.email ? ` bằng <strong>${esc(a.email)}</strong>` : '';
+    toast('good', `Đã tạo profile <strong>${esc(name)}</strong> và shortcut “Claude ${esc(name)}” ở Start Menu. Tắt các cửa sổ Claude khác rồi bấm <strong>Mở để đăng nhập</strong>${who}.`);
     load(false);
   } finally { $('#add-ok').disabled = false; }
 });
@@ -759,8 +813,9 @@ function renderLinks() {
   $('#links').innerHTML = data.accounts.length ? data.accounts.map(a => {
     const where = a.profiles.map(id => { const p = data.profiles.find(x => x.id === id); const on = p && p.accountUuid === a.uuid; return esc((p ? profileLabel(p) : id) + (on ? ' (đang đăng nhập)' : '')); }).join(', ');
     const n = data.sessions.filter(s => s.accountUuid === a.uuid).length;
-    return `<div class="link-row"><div><div class="uuid" style="color:var(--ink)">${esc(a.uuid)}</div>
-      <div class="where">Profile: ${where} · ${n} session</div></div>
+    return `<div class="link-row"><div>${a.email ? `<div style="font-weight:600">${esc(a.email)}</div>` : ''}
+      <div class="uuid"${a.email ? '' : ' style="color:var(--ink)"'}>${esc(a.uuid)}</div>
+      <div class="where">Profile: ${where} · ${n} session${a.email ? '' : ' · chưa thấy email, đăng nhập lại acc này một lần để app ghi nhận'}</div></div>
       <input class="name-input" data-name="${esc(a.uuid)}" value="${esc(a.label || '')}" maxlength="40" placeholder="${esc(autoName(a.uuid) || 'Tên tài khoản')}" aria-label="Tên tài khoản ${esc(short(a.uuid))}"></div>`;
   }).join('') : '<p class="note">Chưa thấy tài khoản nào. Mở một profile và đăng nhập trước.</p>';
 }

@@ -9,7 +9,8 @@ Bảng quản lý nhiều tài khoản Claude Desktop trên Windows, mỗi tài 
   cửa sổ đó dừng theo, nên phải bấm hai lần.
 - **Quota:** % đã dùng của phiên 5 giờ và tuần cho từng tài khoản. Đây là số Claude Desktop tự ghi lần gần nhất,
   kèm thời điểm ghi.
-- **Tên tài khoản:** Claude Desktop chỉ lưu mã tài khoản (accountUuid). Đặt tên cho từng tài khoản để dễ nhận.
+- **Tên tài khoản:** hiện theo email khi app tìm thấy trên máy, không thì theo mã tài khoản (accountUuid). Đặt tên
+  riêng được.
 - **Chuyển session ở tab Code** từ tài khoản này sang tài khoản khác: chọn các dòng, chọn nơi đến, bấm Chuyển.
   File cũ được backup trước.
 
@@ -35,11 +36,14 @@ Muốn tắt hẳn server: mở mục **Cách dùng** › **Tắt server**.
 
 ## Thêm tài khoản
 
-1. Bấm **Thêm profile**, đặt tên theo tài khoản, ví dụ `Work`.
+1. Bấm **Thêm profile**. Nếu tài khoản đã từng đăng nhập trên máy (kể cả đăng nhập rồi đổi sang acc khác), chọn nó
+   ở ô **Dành cho tài khoản**: tên profile tự điền theo email, và thẻ profile báo nếu sau đó bạn đăng nhập nhầm acc.
+   Không thì chọn "Tài khoản khác" và tự đặt tên, ví dụ `Work`.
 2. **Tắt hẳn mọi cửa sổ Claude khác** (khay hệ thống › Quit). Link đăng nhập `claude://` có thể mở nhầm vào
    cửa sổ đang chạy.
 3. Bấm **Mở để đăng nhập** trên profile mới rồi đăng nhập.
-4. Từ đó mở profile bằng nút **Mở**, hoặc bằng shortcut `Claude Work` ở Start Menu (pin vào taskbar được).
+4. Nếu profile cũ còn session tab Code của tài khoản này, bảng hiện gợi ý **Chọn để chuyển sang …**.
+5. Từ đó mở profile bằng nút **Mở**, hoặc bằng shortcut `Claude Work` ở Start Menu (pin vào taskbar được).
 
 Không mở cùng một profile bằng cách khác, ví dụ tự gõ lệnh với một đường dẫn viết khác đi.
 
@@ -48,8 +52,15 @@ Không mở cùng một profile bằng cách khác, ví dụ tự gõ lệnh v�
 - **Quota** đọc từ `<profile>\plan-usage-history.json`, nơi Claude Desktop ghi % usage mỗi lần nó hiện usage.
   File này không có giờ reset, nên app ghi kèm thời điểm của số liệu. Số phiên 5 giờ cũ hơn 5 giờ thì đã reset
   từ đó. Muốn số mới thì mở profile và xem usage trong app.
-- **Tên tài khoản:** mặc định lấy theo tên profile đang đăng nhập tài khoản đó. Muốn đổi thì bấm nút bút chì trên
-  thẻ, hoặc **Đặt tên tài khoản** ở thanh trên cùng. Tên lưu ở `.claude\claude-desktop-accounts\state.json`.
+- **Tên tài khoản:** `config.json` của Claude Desktop chỉ có mã tài khoản. App tìm email ở hai chỗ:
+  - cache của trang claude.ai trong profile (`<profile>\IndexedDB\https_claude.ai_0.indexeddb.leveldb`), chỉ có
+    tài khoản đang đăng nhập;
+  - `oauthAccount` trong `~/.claude.json` và `~/.claude/backups`, tài khoản Claude Code CLI đăng nhập.
+
+  Email thấy được lưu lại, nên đổi tài khoản rồi vẫn nhớ. Tài khoản đăng nhập từ trước khi có tính năng này có thể
+  chưa có email: đăng nhập lại nó một lần (ví dụ ở một profile mới) là app ghi nhận. Không có email thì tên lấy theo
+  profile đang đăng nhập tài khoản đó. Muốn đặt tên khác thì bấm nút bút chì trên thẻ, hoặc **Đặt tên tài khoản** ở
+  thanh trên cùng. Tên và email lưu ở `.claude\claude-desktop-accounts\state.json`.
 
 ## Chuyển session ở tab Code
 

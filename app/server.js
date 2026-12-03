@@ -88,12 +88,14 @@ function writeAtomic(file, text) {
 const samePath = (a, b) => path.resolve(a).replace(/[\\/]+$/, '').toLowerCase() === path.resolve(b).replace(/[\\/]+$/, '').toLowerCase();
 const subdirs = (dir) => { try { return fs.readdirSync(dir, { withFileTypes: true }).filter(e => e.isDirectory()).map(e => e.name); } catch { return []; } };
 
-/* ---------- state: the name the user gave each Claude account (accountUuid -> label) ---------- */
-// Claude Desktop keeps no readable email or name for the signed-in account, only its uuid.
+/* ---------- state: names the user gave accounts, emails seen for them, the account each new profile is for ---------- */
+// config.json keeps only the account's uuid. Emails come from caches (see accountEmails) and are remembered here,
+// because the cache only holds the account signed in now.
 const LABEL_MAX = 40;
 function readState() {
   const s = tryJson(STATE) || {};
-  return { labels: s.labels && typeof s.labels === 'object' ? s.labels : {} };
+  const obj = (v) => (v && typeof v === 'object' ? v : {});
+  return { labels: obj(s.labels), emails: obj(s.emails), intended: obj(s.intended) };
 }
 function writeState(s) {
   fs.mkdirSync(APP_DIR, { recursive: true });
@@ -158,6 +160,69 @@ function profileInfo(p) {
     accounts: [...accounts].map(([uuid, orgs]) => ({ uuid, orgs: [...orgs] })),
     lastSample,
   };
+}
+
+/* ---------- account emails ---------- */
+// Two local places pair an accountUuid with its email:
+//  - the claude.ai page inside each profile caches the signed-in account in IndexedDB, V8-serialized as
+//    ...uuid"$<36-char uuid>"\x0demail_address"<length byte><email>... (one-byte strings: '"' tag, then length);
+//  - the Claude Code CLI keeps oauthAccount { accountUuid, emailAddress } in ~/.claude.json and its backups.
+// Neither holds tokens that this reads; only these two fields are taken.
+const EMAIL_RE = /^[^\s@"]+@[^\s@"]+\.[a-z]{2,}$/i;
+const IDB_PAIR = /uuid"\$([0-9a-f-]{36})"\remail_address"([\s\S])/g;
+const fileCache = new Map();   // path -> { key: mtime|size, pairs }
+
+function cachedPairs(file, parse) {
+  let st;
+  try { st = fs.statSync(file); } catch { return []; }
+  const key = `${st.mtimeMs}|${st.size}`;
+  const hit = fileCache.get(file);
+  if (hit && hit.key === key) return hit.pairs;
+  let pairs = [];
+  try { pairs = parse(fs.readFileSync(file)); } catch { /* locked or unreadable */ }
+  fileCache.set(file, { key, pairs });
+  return pairs;
+}
+
+function idbPairs(buf) {
+  const text = buf.toString('latin1');
+  const out = [];
+  for (const m of text.matchAll(IDB_PAIR)) {
+    const len = m[2].charCodeAt(0);
+    const start = m.index + m[0].length;
+    const email = text.slice(start, start + len);
+    if (UUID_RE.test(m[1]) && EMAIL_RE.test(email)) out.push([m[1].toLowerCase(), email]);
+  }
+  return out;
+}
+
+function cliPairs(buf) {
+  const o = JSON.parse(buf.toString('utf8').replace(/^﻿/, '')).oauthAccount || {};
+  return UUID_RE.test(o.accountUuid || '') && EMAIL_RE.test(o.emailAddress || '') ? [[o.accountUuid.toLowerCase(), o.emailAddress]] : [];
+}
+
+function accountEmails(profiles) {
+  const found = [];
+  for (const p of profiles) {
+    const dir = path.join(p.dir, 'IndexedDB', 'https_claude.ai_0.indexeddb.leveldb');
+    let files = [];
+    try { files = fs.readdirSync(dir).filter(f => /\.(log|ldb)$/.test(f)); } catch { continue; }
+    for (const f of files) found.push(...cachedPairs(path.join(dir, f), idbPairs));
+  }
+  const cli = [path.join(os.homedir(), '.claude.json')];
+  try { for (const f of fs.readdirSync(path.join(CLAUDE_HOME, 'backups'))) if (f.startsWith('.claude.json')) cli.push(path.join(CLAUDE_HOME, 'backups', f)); } catch { /* none */ }
+  for (const f of cli) found.push(...cachedPairs(f, cliPairs));
+  return found;
+}
+
+// Adds newly seen emails to state.json, so they stay after the cache forgets them.
+function rememberEmails(state, profiles) {
+  let changed = false;
+  for (const [uuid, email] of accountEmails(profiles)) {
+    if (state.emails[uuid] !== email) { state.emails[uuid] = email; changed = true; }
+  }
+  if (changed) writeState(state);
+  return state.emails;
 }
 
 /* ---------- running Claude Desktop windows ---------- */
@@ -377,7 +442,9 @@ async function moveSessions(items, target) {
 async function overview() {
   const profiles = profileList();
   const running = await runningDesktops();
-  const { labels } = readState();
+  const state = readState();
+  const { labels } = state;
+  const emails = rememberEmails(state, profiles);
   const seen = new Map();   // accountUuid -> { orgs, profiles }
   const outProfiles = profiles.map(p => {
     const info = profileInfo(p);
@@ -391,6 +458,7 @@ async function overview() {
       id: p.id, name: p.name, isDefault: p.isDefault, dir: p.dir,
       shortcut: p.isDefault ? null : fs.existsSync(shortcutFile(p.name)),
       pid: runningPid(p, running),
+      intendedUuid: state.intended[p.id] || null,
       ...info,
     };
   });
@@ -398,7 +466,7 @@ async function overview() {
     updated: now(),
     appFound: aliasExists(),
     profiles: outProfiles,
-    accounts: [...seen.values()].map(s => ({ uuid: s.uuid, orgs: [...s.orgs], profiles: s.profiles, label: labels[s.uuid] || null })),
+    accounts: [...seen.values()].map(s => ({ uuid: s.uuid, orgs: [...s.orgs], profiles: s.profiles, label: labels[s.uuid] || null, email: emails[s.uuid] || null })),
     sessions: listSessions(profiles),
   };
 }
@@ -475,8 +543,11 @@ async function handle(req, res) {
       const name = String(body.name || '').trim();
       if (!NAME_RE.test(name) || name.toLowerCase() === 'data') return json(res, { ok: false, code: 'bad_name' });
       if (profileList().some(p => p.id.toLowerCase() === name.toLowerCase())) return json(res, { ok: false, code: 'exists' });
+      const intended = body.accountUuid ? String(body.accountUuid).toLowerCase() : null;
+      if (intended && !UUID_RE.test(intended)) return json(res, { ok: false, code: 'bad_request' });
       try { createProfile(name); } catch (e) { return json(res, { ok: false, code: e.code || 'create_failed', detail: e.message }); }
-      log(`created profile ${name}`);
+      if (intended) { const s = readState(); s.intended[name] = intended; writeState(s); }
+      log(`created profile ${name}${intended ? ` for account ${intended}` : ''}`);
       return json(res, { ok: true, id: name });
     }
     case '/api/remove': {
@@ -485,6 +556,8 @@ async function handle(req, res) {
       runningCache.at = 0;
       if (runningPid(p, await runningDesktops())) return json(res, { ok: false, code: 'running', detail: [p.id] });
       try { removeProfile(p); } catch (e) { return json(res, { ok: false, code: 'remove_failed', detail: e.message }); }
+      const s = readState();
+      if (s.intended[p.id]) { delete s.intended[p.id]; writeState(s); }
       log(`removed profile ${p.id} (folder sent to the Recycle Bin)`);
       return json(res, { ok: true });
     }
