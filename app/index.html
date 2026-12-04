@@ -166,43 +166,67 @@
   .sk { background: var(--track); border-radius: 16px; min-height: 220px; animation: pulse 1.4s ease-in-out infinite; }
   @keyframes pulse { 50% { opacity: .45; } }
 
-  /* Sessions */
+  /* Sessions board: one column per profile, sessions grouped by folder like the app's sidebar */
   .stack { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
   .section-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
   .section-head .count { font-size: 12.5px; color: var(--muted); }
   .tools { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
   .tools label.check { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--ink-2); cursor: pointer; }
+  .tools .hint { font-size: 12.5px; color: var(--muted); }
   .search { margin-left: auto; height: 34px; width: 240px; max-width: 100%; border-radius: 10px; border: 1px solid var(--line);
             background: var(--surface); color: var(--ink); font: 400 13px var(--font-body); padding: 0 12px; }
   .search:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
-  .table-wrap { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; overflow-x: auto; }
-  table { width: 100%; border-collapse: collapse; font-size: 13px; }
-  th { text-align: left; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; color: var(--muted);
-       padding: 10px 12px; border-bottom: 1px solid var(--line); white-space: nowrap; }
-  td { padding: 10px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
-  tr:last-child td { border-bottom: 0; }
-  tbody tr { cursor: pointer; }
-  tbody tr:hover td { background: var(--surface-2); }
-  tbody tr.sel td { background: var(--accent-soft); }
-  td.c, th.c { width: 36px; padding-right: 0; }
   input[type="checkbox"] { width: 16px; height: 16px; accent-color: var(--accent); cursor: pointer; margin: 0; }
-  .t-title { font-weight: 500; color: var(--ink); }
-  .t-cwd { font-family: var(--font-mono); font-size: 11.5px; color: var(--muted); word-break: break-all; }
-  .t-where { white-space: nowrap; color: var(--ink-2); }
-  .t-num { white-space: nowrap; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+  .board { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(250px, 1fr); gap: 12px; overflow-x: auto;
+           align-items: start; padding-bottom: 4px; user-select: none; }
+  .col { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; display: flex; flex-direction: column;
+         min-height: 150px; transition: border-color .15s, box-shadow .15s, opacity .15s; }
+  .col.stale { background: transparent; border-style: dashed; }
+  .col-head { display: flex; align-items: center; gap: 10px; padding: 12px 12px 10px; border-bottom: 1px solid var(--line); min-width: 0; }
+  .avatar.sm { width: 30px; height: 30px; border-radius: 9px; font-size: 14px; }
+  .col-head .name { font-size: 13.5px; }
+  .col-acct { font-size: 11.5px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .col-count { margin-left: auto; flex: none; font-size: 11.5px; font-weight: 600; color: var(--muted); background: var(--surface-2);
+               border-radius: 999px; padding: 2px 8px; font-variant-numeric: tabular-nums; }
+  .col-note { margin: 10px 12px 0; font-size: 12px; color: var(--muted); display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .col-note.warn { color: var(--warn-ink); }
+  .col-body { padding: 6px 8px 10px; display: grid; gap: 1px; flex: 1; align-content: start; }
+  .fgroup { display: grid; gap: 1px; }
+  .fgroup + .fgroup { margin-top: 8px; }
+  .fhead { display: flex; align-items: center; gap: 4px; width: fit-content; max-width: 100%; padding: 6px 8px 4px; border-radius: 8px;
+           font-size: 12px; font-weight: 600; color: var(--muted); cursor: pointer; }
+  .fhead:hover { color: var(--ink); }
+  .fhead .fname { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .fhead svg.i { width: 13px; height: 13px; transition: transform .15s; }
+  .fgroup.shut .fhead svg.i { transform: rotate(-90deg); }
+  .fhead .fcount { font-weight: 500; opacity: .75; }
+  .sess { display: flex; align-items: center; gap: 6px; padding: 7px 10px; border-radius: 9px; border: 1px solid transparent;
+          font-size: 13.5px; color: var(--ink); cursor: grab; }
+  .sess:hover { background: var(--surface-2); }
+  .sess.sel { background: var(--accent-soft); border-color: color-mix(in srgb, var(--accent) 45%, transparent); }
+  .sess[draggable="false"] { cursor: default; }
+  .sess.lifting { opacity: .35; }
+  .sess-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .sess .tag { margin-left: 0; flex: none; }
   .tag { display: inline-block; font-size: 11px; font-weight: 600; padding: 1px 7px; border-radius: 999px; margin-left: 6px;
          background: var(--surface-2); color: var(--muted); vertical-align: 1px; }
   .tag.warn { background: var(--warn-soft); color: var(--warn-ink); }
+  .col-empty { display: grid; place-items: center; min-height: 72px; margin: 4px; border: 1.5px dashed var(--line); border-radius: 12px;
+               font-size: 12.5px; color: var(--muted); }
+  .dragging .col:not(.can) { opacity: .45; }
+  .dragging .col.can { border-color: color-mix(in srgb, var(--accent) 55%, transparent); border-style: dashed; }
+  .dragging .col.over { border-color: var(--accent); border-style: solid; box-shadow: 0 0 0 3px var(--accent-soft); }
+  .drag-ghost { position: fixed; top: -200px; left: 0; padding: 7px 12px; border-radius: 9px; background: var(--accent); color: var(--accent-ink);
+                font: 600 13px var(--font-body); white-space: nowrap; max-width: 280px; overflow: hidden; text-overflow: ellipsis; }
+  .pill.danger { background: var(--crit-soft); color: var(--crit-ink); }
+  .pill.danger:hover { border-color: var(--crit); }
+  .pill.danger.armed { background: var(--crit); color: #fff; }
 
   /* Selection bar */
-  .selbar { position: fixed; left: 50%; bottom: 16px; transform: translateX(-50%); z-index: 30; display: flex; align-items: center;
-            gap: 10px; flex-wrap: wrap; padding: 10px 12px; border-radius: 14px; background: var(--surface); border: 1px solid var(--line);
-            box-shadow: var(--shadow); width: min(760px, calc(100vw - 32px)); }
-  .selbar strong { font-size: 13.5px; }
-  .selbar select { flex: 1; min-width: 200px; }
-  .selbar .why { flex-basis: 100%; font-size: 12.5px; color: var(--warn-ink); margin: 0; display: flex; align-items: center;
-                 gap: 10px; flex-wrap: wrap; }
-  .selbar .why span { flex: 1; min-width: 200px; }
+  .selbar { position: fixed; left: 50%; bottom: 16px; transform: translateX(-50%); z-index: 30; display: flex; align-items: center; gap: 12px;
+            padding: 6px 6px 6px 14px; border-radius: 12px; background: var(--surface); border: 1px solid var(--line); box-shadow: var(--shadow);
+            font-size: 13px; max-width: calc(100vw - 32px); }
+  .selbar .hint { color: var(--muted); font-size: 12.5px; }
 
   /* Help */
   .tip { border-radius: 12px; background: var(--surface); border: 1px solid var(--line); }
@@ -305,21 +329,12 @@
       <h2>Session ở tab Code</h2>
       <span class="count" id="sess-count"></span>
     </div>
-    <div id="suggest" class="stack"></div>
     <div class="tools">
-      <select id="f-where" aria-label="Lọc theo nơi"></select>
+      <span class="hint">Kéo session sang cột khác để chuyển tài khoản. Ctrl+click để chọn nhiều.</span>
       <label class="check"><input type="checkbox" id="f-archived"> Hiện session đã lưu trữ</label>
       <input class="search" id="f-q" type="search" placeholder="Tìm theo tiêu đề hoặc thư mục">
     </div>
-    <div class="table-wrap">
-      <table>
-        <thead><tr>
-          <th class="c"><input type="checkbox" id="sel-all" aria-label="Chọn tất cả"></th>
-          <th>Session</th><th>Ở đâu</th><th>Hoạt động</th><th>Lượt</th>
-        </tr></thead>
-        <tbody id="sessions"></tbody>
-      </table>
-    </div>
+    <div class="board" id="board"></div>
   </section>
 
   <details class="tip">
@@ -330,7 +345,7 @@
         <li>Lần đầu đăng nhập: tắt hẳn các cửa sổ Claude khác (khay hệ thống › Quit), rồi bấm <strong>Mở</strong> trên profile mới. Link đăng nhập <code>claude://</code> có thể mở nhầm vào cửa sổ đang chạy.</li>
         <li>Tài khoản hiện theo email khi app tìm thấy, không thì theo mã (accountUuid). <strong>Đặt tên tài khoản</strong> để đổi tên hiển thị.</li>
         <li>Quota mặc định là số Claude Desktop tự ghi lần gần nhất nó hiện usage, không có giờ reset. <strong>Thêm token</strong> (từ <code>claude setup-token</code>) cho một tài khoản để xem quota trực tiếp kèm giờ reset, cập nhật mỗi phút.</li>
-        <li><strong>Chuyển session</strong>: chọn các dòng trong bảng, chọn nơi đến rồi bấm Chuyển. Cả profile nguồn và đích phải đang tắt. File cũ được backup trước khi chuyển.</li>
+        <li><strong>Chuyển session</strong>: mỗi cột là một profile, session gom theo thư mục như sidebar của app. Click để chọn (Ctrl+click chọn thêm, Shift+click chọn một dãy), rồi kéo sang cột khác; kéo tên thư mục để chuyển cả thư mục. Cả profile nguồn và đích phải đang tắt. File cũ được backup trước, và có nút Hoàn tác.</li>
       </ol>
       <p>Nội dung hội thoại nằm ở <code>~/.claude/projects</code>, mọi profile dùng chung; chuyển session chỉ đổi nơi nó hiện ở sidebar.</p>
       <p><button class="btn sm" id="btn-backups"><svg class="i"><use href="#i-folder"/></svg>Thư mục backup</button>
@@ -341,11 +356,8 @@
 
 <div class="selbar" id="selbar" hidden>
   <strong id="sel-n"></strong>
-  <select id="sel-target" aria-label="Chuyển tới"></select>
-  <button class="btn primary" id="btn-move"><svg class="i"><use href="#i-move"/></svg>Chuyển</button>
-  <button class="btn quiet icon" id="btn-unsel" title="Bỏ chọn"><svg class="i"><use href="#i-x"/></svg></button>
-  <div class="why" id="sel-why" hidden><span id="sel-why-text"></span>
-    <button class="btn sm danger" id="btn-close-busy"></button></div>
+  <span class="hint">Kéo sang cột khác để chuyển · Esc để bỏ chọn</span>
+  <button class="btn sm quiet icon" id="btn-unsel" title="Bỏ chọn"><svg class="i"><use href="#i-x"/></svg></button>
 </div>
 
 <dialog id="dlg-add">
@@ -456,8 +468,6 @@ function accountName(uuid) {
   return (a && a.label) || autoName(uuid);
 }
 const findProfileById = (id) => data.profiles.find(x => x.id === id);
-// A session filed under an account its profile is no longer signed in to: left from an earlier sign-in, hidden in the sidebar.
-const isStale = (s) => { const p = findProfileById(s.profileId); return !p || p.accountUuid !== s.accountUuid; };
 function accountLabel(uuid) {
   if (!uuid) return 'chưa đăng nhập';
   return accountName(uuid) || `tài khoản ${short(uuid)}`;
@@ -565,134 +575,259 @@ function renderProfiles() {
   }).join('');
 }
 
-/* ---------- sessions ---------- */
-function whereLabel(s) {
-  const p = findProfileById(s.profileId);
-  return `${p ? profileLabel(p) : s.profileId} · ${accountLabel(s.accountUuid)}${isStale(s) ? ' (đăng nhập cũ)' : ''}`;
+/* ---------- sessions board ---------- */
+// One column per profile's signed-in account (what its Code-tab sidebar shows), then one per account a profile was
+// signed in to before (hidden in that sidebar, so it is only a source). Sessions group by folder like the sidebar.
+const SCRATCH_RE = /[\\/]scratch-workspaces[\\/]/i;
+const collapsed = new Set((() => { try { return JSON.parse(localStorage.getItem('cda.collapsed') || '[]'); } catch { return []; } })());
+const parseKey = (k) => { const [profileId, accountUuid, orgUuid, sessionId] = k.split('|'); return { profileId, accountUuid, orgUuid, sessionId }; };
+const colOf = (s) => `${s.profileId}|${s.accountUuid}`;
+let boardCols = [];
+let lastClicked = null;
+let dragKeys = null, dragAt = 0;
+
+function folderOf(s) {
+  if (!s.cwd || SCRATCH_RE.test(s.cwd)) return { key: '', label: 'Không có thư mục' };
+  const clean = s.cwd.replace(/[\\/]+$/, '');
+  return { key: clean.toLowerCase(), label: clean.split(/[\\/]/).pop() || clean, path: clean };
 }
 
-// Where a stale session belongs: the profile now signed in to its account, in the same org when it has it.
-function homeFor(s) {
-  for (const p of data.profiles) {
-    if (p.id === s.profileId || p.accountUuid !== s.accountUuid) continue;
-    const acct = p.accounts.find(a => a.uuid === p.accountUuid);
-    if (!acct || !acct.orgs.length) continue;
-    return { profile: p, value: `${p.id}|${p.accountUuid}|${acct.orgs.includes(s.orgUuid) ? s.orgUuid : acct.orgs[0]}` };
-  }
-  return null;
-}
-
-function renderSuggest() {
-  const groups = new Map();
-  for (const s of data.sessions) {
-    if (!isStale(s)) continue;
-    const home = homeFor(s);
-    if (!home) continue;
-    const k = `${s.profileId}|${s.accountUuid}|${home.value}`;
-    if (!groups.has(k)) groups.set(k, { from: findProfileById(s.profileId), to: home.profile, target: home.value, uuid: s.accountUuid, keys: [] });
-    groups.get(k).keys.push(keyOf(s));
-  }
-  $('#suggest').innerHTML = [...groups.values()].map((g, i) => `<div class="banner warn">${icon('info')}
-    <p><strong>${g.keys.length} session</strong> của ${esc(accountLabel(g.uuid))} còn nằm trong profile ${esc(g.from ? profileLabel(g.from) : '?')} từ lần đăng nhập trước, sidebar không hiện.</p>
-    <button class="btn sm" data-suggest="${i}">${icon('move')}Chọn để chuyển sang ${esc(profileLabel(g.to))}</button></div>`).join('');
-  $('#suggest').onclick = (e) => {
-    const b = e.target.closest('[data-suggest]');
-    if (!b) return;
-    const g = [...groups.values()][Number(b.dataset.suggest)];
-    selected.clear(); g.keys.forEach(k => selected.add(k));
-    $('#f-where').value = ''; $('#f-archived').checked = true;
-    renderSessions();
-    $('#sel-target').value = g.target;
-    updateMoveState();
-  };
-}
-
-function visibleSessions() {
-  const where = $('#f-where').value, q = $('#f-q').value.trim().toLowerCase(), arch = $('#f-archived').checked;
-  return data.sessions.filter(s => {
-    if (!arch && s.archived) return false;
-    if (where && `${s.profileId}|${s.accountUuid}` !== where) return false;
-    if (q && !(s.title.toLowerCase().includes(q) || s.cwd.toLowerCase().includes(q))) return false;
-    return true;
-  });
-}
-
-function renderWhereFilter() {
-  const sel = $('#f-where'), cur = sel.value;
-  const groups = new Map();
-  for (const s of data.sessions) {
-    const k = `${s.profileId}|${s.accountUuid}`;
-    groups.set(k, (groups.get(k) || 0) + 1);
-  }
-  sel.innerHTML = `<option value="">Mọi profile (${data.sessions.length})</option>` +
-    [...groups].map(([k, n]) => { const [pid, acc] = k.split('|'); return `<option value="${esc(k)}">${esc(whereLabel({ profileId: pid, accountUuid: acc }))} (${n})</option>`; }).join('');
-  if ([...sel.options].some(o => o.value === cur)) sel.value = cur;
-}
-
-function renderSessions() {
-  const list = visibleSessions();
-  const live = new Set(data.sessions.map(keyOf));
-  for (const k of [...selected]) if (!live.has(k)) selected.delete(k);
-  $('#sess-count').textContent = `${list.length} / ${data.sessions.length}`;
-  $('#sessions').innerHTML = list.length ? list.map(s => {
-    const k = keyOf(s), on = selected.has(k);
-    return `<tr data-key="${esc(k)}" class="${on ? 'sel' : ''}">
-      <td class="c"><input type="checkbox" ${on ? 'checked' : ''} aria-label="Chọn"></td>
-      <td><div class="t-title">${esc(s.title || '(chưa có tiêu đề)')}${s.archived ? '<span class="tag">lưu trữ</span>' : ''}${s.hasTranscript ? '' : '<span class="tag warn" title="Không thấy transcript trong ~/.claude/projects">thiếu transcript</span>'}</div>
-          <div class="t-cwd">${esc(s.cwd)}</div></td>
-      <td class="t-where">${esc(whereLabel(s))}</td>
-      <td class="t-num" title="${s.lastActivityAt ? esc(clock(s.lastActivityAt)) : ''}">${esc(ago(s.lastActivityAt))}</td>
-      <td class="t-num">${s.turns}</td>
-    </tr>`;
-  }).join('') : `<tr><td colspan="5" style="text-align:center;color:var(--muted);padding:28px;cursor:default">Không có session nào.</td></tr>`;
-  const allOn = list.length > 0 && list.every(s => selected.has(keyOf(s)));
-  $('#sel-all').checked = allOn;
-  $('#sel-all').indeterminate = !allOn && list.some(s => selected.has(keyOf(s)));
-  renderSelbar();
-}
-
-// Only the account each profile is signed in to: sessions filed under any other account do not show in its sidebar.
-function targets() {
-  const out = [];
+function columns() {
+  const cols = [];
   for (const p of data.profiles) {
     if (!p.exists || !p.signedIn) continue;
     const a = p.accounts.find(x => x.uuid === p.accountUuid);
-    const acctName = accountLabel(p.accountUuid);
-    const name = acctName === profileLabel(p) ? acctName : `${profileLabel(p)} · ${acctName}`;
-    if (!a || !a.orgs.length) { out.push({ value: '', label: `${name} (mở tab Code của profile này một lần trước)`, disabled: true }); continue; }
-    for (const o of a.orgs) out.push({ value: `${p.id}|${a.uuid}|${o}`, label: `${name}${a.orgs.length > 1 ? ` · org ${short(o)}` : ''}` });
+    cols.push({ key: `${p.id}|${p.accountUuid}`, profile: p, accountUuid: p.accountUuid, orgs: a ? a.orgs : [], stale: false });
   }
-  return out;
+  const seen = new Set(cols.map(c => c.key));
+  for (const s of data.sessions) {
+    if (seen.has(colOf(s))) continue;
+    seen.add(colOf(s));
+    cols.push({ key: colOf(s), profile: findProfileById(s.profileId), accountUuid: s.accountUuid, orgs: [], stale: true });
+  }
+  return cols;
 }
 
-function renderSelbar() {
-  const n = selected.size;
-  $('#selbar').hidden = n === 0;
-  if (!n) return;
-  $('#sel-n').textContent = `Đã chọn ${n}`;
-  const sel = $('#sel-target'), cur = sel.value;
-  const ts = targets();
-  sel.innerHTML = '<option value="">Chuyển tới…</option>' + ts.map(t => `<option value="${esc(t.value)}"${t.disabled ? ' disabled' : ''}>${esc(t.label)}</option>`).join('');
-  if (cur && ts.some(t => t.value === cur)) sel.value = cur;
-  updateMoveState();
+function colTitle(c) {
+  const pname = c.profile ? profileLabel(c.profile) : c.key.split('|')[0];
+  const aname = accountLabel(c.accountUuid);
+  return aname === pname ? pname : `${pname} · ${aname}`;
 }
 
-function updateMoveState() {
-  const t = $('#sel-target').value;
-  let busy = [];
-  if (t) {
-    const ids = new Set([t.split('|')[0], ...[...selected].map(k => k.split('|')[0])]);
-    busy = data.profiles.filter(p => ids.has(p.id) && p.pid);
+function visible(s) {
+  const q = $('#f-q').value.trim().toLowerCase();
+  if (!$('#f-archived').checked && s.archived) return false;
+  return !q || s.title.toLowerCase().includes(q) || s.cwd.toLowerCase().includes(q);
+}
+
+function sessCard(s, locked) {
+  const k = keyOf(s);
+  const tip = [s.title, s.cwd, `Hoạt động ${ago(s.lastActivityAt)} · ${s.turns} lượt`, locked ? 'Profile đang mở: tắt hẳn để chuyển' : '']
+    .filter(Boolean).join('\n');
+  return `<div class="sess${selected.has(k) ? ' sel' : ''}" data-key="${esc(k)}" draggable="${locked ? 'false' : 'true'}" title="${esc(tip)}">
+    <span class="sess-title">${esc(s.title || '(chưa có tiêu đề)')}</span>${s.archived ? '<span class="tag">lưu trữ</span>' : ''}${s.hasTranscript ? '' : '<span class="tag warn">thiếu transcript</span>'}</div>`;
+}
+
+function renderColumn(c, list) {
+  const p = c.profile;
+  const pname = p ? profileLabel(p) : c.key.split('|')[0];
+  const aname = accountLabel(c.accountUuid);
+  const running = Boolean(p && p.pid);
+  const groups = new Map();
+  for (const s of list) {
+    const f = folderOf(s);
+    if (!groups.has(f.key)) groups.set(f.key, { ...f, items: [] });
+    groups.get(f.key).items.push(s);
   }
-  $('#sel-why').hidden = !busy.length;
+  // Sessions come newest first, so folders do too; "no folder" goes last, as in the app.
+  const ordered = [...groups.values()].sort((x, y) => (x.key === '') - (y.key === ''));
+  const note = running
+    ? `<div class="col-note warn">Đang mở, tắt hẳn mới kéo thả được. <button class="pill danger" data-close="${esc(p.id)}">${icon('power')}Tắt</button></div>`
+    : c.stale ? `<div class="col-note">Lần đăng nhập cũ, sidebar không hiện. Kéo sang cột khác để dùng lại.</div>`
+    : !c.orgs.length ? `<div class="col-note">Mở tab Code của profile này một lần thì mới thả vào được.</div>` : '';
+  const body = ordered.map(g => {
+    const gk = `${c.key}|${g.key}`;
+    const shut = collapsed.has(gk);
+    return `<div class="fgroup${shut ? ' shut' : ''}">
+      <div class="fhead" data-fold="${esc(gk)}" draggable="${running ? 'false' : 'true'}" title="${esc(g.path || 'Session trong scratch workspace, không gắn thư mục')}">
+        <span class="fname">${esc(g.label)}</span>${icon('chev')}${shut ? `<span class="fcount">${g.items.length}</span>` : ''}</div>
+      ${shut ? '' : g.items.map(s => sessCard(s, running)).join('')}
+    </div>`;
+  }).join('') || (c.stale ? '' : `<div class="col-empty">Thả session vào đây</div>`);
+  return `<section class="col${c.stale ? ' stale' : ''}" data-col="${esc(c.key)}">
+    <header class="col-head">
+      <div class="avatar sm">${esc(pname[0])}</div>
+      <div class="who"><div class="name" title="${esc(pname)}">${esc(pname)}</div>
+        ${aname !== pname || c.stale ? `<div class="col-acct" title="${esc(aname)}">${esc(aname)}${c.stale ? ' · đăng nhập cũ' : ''}</div>` : ''}</div>
+      <span class="col-count">${list.length}</span>
+    </header>
+    ${note}
+    <div class="col-body">${body}</div>
+  </section>`;
+}
+
+function renderBoard() {
+  const live = new Set(data.sessions.map(keyOf));
+  for (const k of [...selected]) if (!live.has(k)) selected.delete(k);
+  const shown = data.sessions.filter(visible);
+  $('#sess-count').textContent = shown.length === data.sessions.length ? `${shown.length}` : `${shown.length} / ${data.sessions.length}`;
+  boardCols = columns();
+  $('#board').innerHTML = boardCols.length
+    ? boardCols.map(c => renderColumn(c, shown.filter(s => colOf(s) === c.key))).join('')
+    : `<div class="empty">Chưa có profile nào đăng nhập.</div>`;
+  $('#selbar').hidden = selected.size === 0;
+  $('#sel-n').textContent = `Đã chọn ${selected.size}`;
+}
+
+/* selecting: click picks one, Ctrl+click adds or removes, Shift+click takes the range in that column */
+$('#board').addEventListener('click', (e) => {
+  const close = e.target.closest('[data-close]');
+  if (close) return closeProfiles(close);
+  const fold = e.target.closest('[data-fold]');
+  if (fold) {
+    const k = fold.dataset.fold;
+    if (collapsed.has(k)) collapsed.delete(k); else collapsed.add(k);
+    localStorage.setItem('cda.collapsed', JSON.stringify([...collapsed]));
+    return renderBoard();
+  }
+  const card = e.target.closest('.sess');
+  const multi = e.ctrlKey || e.metaKey;
+  if (!card) { if (!multi && !e.shiftKey && selected.size) { selected.clear(); renderBoard(); } return; }
+  const k = card.dataset.key;
+  if (e.shiftKey && lastClicked) {
+    const keys = [...card.closest('.col').querySelectorAll('.sess')].map(x => x.dataset.key);
+    const a = keys.indexOf(lastClicked), b = keys.indexOf(k);
+    if (a >= 0) {
+      if (!multi) selected.clear();
+      keys.slice(Math.min(a, b), Math.max(a, b) + 1).forEach(x => selected.add(x));
+      return renderBoard();
+    }
+  }
+  if (multi) { if (selected.has(k)) selected.delete(k); else selected.add(k); }
+  else if (selected.size === 1 && selected.has(k)) selected.clear();
+  else { selected.clear(); selected.add(k); }
+  lastClicked = k;
+  renderBoard();
+});
+$('#btn-unsel').onclick = () => { selected.clear(); renderBoard(); };
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && selected.size && !document.querySelector('dialog[open]')) { selected.clear(); renderBoard(); }
+});
+$('#f-archived').addEventListener('change', renderBoard);
+$('#f-q').addEventListener('input', renderBoard);
+
+/* dragging: a card carries the selection (or itself), a folder header carries its folder */
+const canDrop = (c) => c && !c.stale && c.orgs.length > 0 && !(c.profile && c.profile.pid) && dragKeys.some(k => !k.startsWith(c.key + '|'));
+
+$('#board').addEventListener('dragstart', (e) => {
+  const card = e.target.closest('.sess'), fold = e.target.closest('[data-fold]');
+  let keys = [];
+  if (card) {
+    const k = card.dataset.key;
+    if (!selected.has(k)) { selected.clear(); selected.add(k); lastClicked = k; }
+    keys = [...selected];
+  } else if (fold) {
+    const [pid, acc, ...rest] = fold.dataset.fold.split('|');
+    const fk = rest.join('|');
+    keys = data.sessions.filter(s => s.profileId === pid && s.accountUuid === acc && visible(s) && folderOf(s).key === fk).map(keyOf);
+  }
+  if (!keys.length) return e.preventDefault();
+  const busy = data.profiles.filter(p => p.pid && keys.some(k => k.startsWith(p.id + '|')));
   if (busy.length) {
-    const names = busy.map(profileLabel).join(', ');
-    $('#sel-why-text').textContent = `${names} đang mở. Phải tắt hẳn trước khi chuyển, app đang mở sẽ ghi đè danh sách session.`;
-    const b = $('#btn-close-busy');
-    b.innerHTML = `${icon('power')}Tắt ${esc(names)}`;
-    b.dataset.close = busy.map(p => p.id).join(',');
+    e.preventDefault();
+    return toast('info', `${esc(busy.map(profileLabel).join(', '))} đang mở. Tắt hẳn profile đó rồi mới chuyển session được.`);
   }
-  $('#btn-move').disabled = !t || busy.length > 0;
+  dragKeys = keys; dragAt = Date.now();
+  e.dataTransfer.effectAllowed = 'move';
+  e.dataTransfer.setData('text/plain', `${keys.length} session`);
+  const ghost = document.createElement('div');
+  ghost.className = 'drag-ghost';
+  const one = keys.length === 1 && data.sessions.find(s => keyOf(s) === keys[0]);
+  ghost.textContent = one ? (one.title || '(chưa có tiêu đề)') : `${keys.length} session`;
+  document.body.appendChild(ghost);
+  e.dataTransfer.setDragImage(ghost, 14, 14);
+  setTimeout(() => ghost.remove());
+  // Restyling the board in the same tick would cancel the drag in Chromium.
+  requestAnimationFrame(() => {
+    if (!dragKeys) return;
+    document.body.classList.add('dragging');
+    for (const el of document.querySelectorAll('.col')) el.classList.toggle('can', canDrop(boardCols.find(c => c.key === el.dataset.col)));
+    for (const el of document.querySelectorAll('.sess')) el.classList.toggle('lifting', dragKeys.includes(el.dataset.key));
+  });
+});
+$('#board').addEventListener('dragover', (e) => {
+  const col = dragKeys && e.target.closest('.col');
+  if (!col || !col.classList.contains('can')) return;
+  e.preventDefault();
+  e.dataTransfer.dropEffect = 'move';
+  document.querySelectorAll('.col.over').forEach(x => { if (x !== col) x.classList.remove('over'); });
+  col.classList.add('over');
+});
+$('#board').addEventListener('dragleave', (e) => {
+  const col = e.target.closest('.col');
+  if (col && !col.contains(e.relatedTarget)) col.classList.remove('over');
+});
+$('#board').addEventListener('drop', (e) => {
+  const col = dragKeys && e.target.closest('.col');
+  if (!col || !col.classList.contains('can')) return;
+  e.preventDefault();
+  const keys = dragKeys;
+  endDrag();
+  moveTo(keys, col.dataset.col);
+});
+function endDrag() {
+  dragKeys = null;
+  document.body.classList.remove('dragging');
+  document.querySelectorAll('.col.can, .col.over, .sess.lifting').forEach(x => x.classList.remove('can', 'over', 'lifting'));
+}
+document.addEventListener('dragend', endDrag);
+
+// Each session keeps its org when the target account has it, otherwise takes the org that column's newest session uses.
+async function moveTo(keys, colKey) {
+  const c = boardCols.find(x => x.key === colKey);
+  const items = keys.map(parseKey).filter(it => `${it.profileId}|${it.accountUuid}` !== colKey);
+  if (!c || !items.length) return;
+  const newest = data.sessions.find(s => colOf(s) === colKey && c.orgs.includes(s.orgUuid));
+  const fallback = newest ? newest.orgUuid : c.orgs[0];
+  const byOrg = new Map();
+  for (const it of items) {
+    const org = c.orgs.includes(it.orgUuid) ? it.orgUuid : fallback;
+    if (!byOrg.has(org)) byOrg.set(org, []);
+    byOrg.get(org).push(it);
+  }
+  let moved = 0, skipped = 0;
+  const undo = [];
+  for (const [org, list] of byOrg) {
+    const target = { profileId: c.profile.id, accountUuid: c.accountUuid, orgUuid: org };
+    const r = await api('/api/move', { items: list, target });
+    if (!r.ok) { toast('crit', errText(r)); break; }
+    moved += r.moved; skipped += r.skipped.length;
+    const skip = new Set(r.skipped.map(x => x.sessionId));
+    for (const it of list) if (!skip.has(it.sessionId)) undo.push({ from: it, to: target });
+  }
+  selected.clear();
+  await load(false);
+  if (moved) {
+    toast('good', `Đã chuyển ${moved} session sang <strong>${esc(colTitle(c))}</strong>.${skipped ? ` Bỏ qua ${skipped} (đã có ở đó).` : ''}`,
+      { label: 'Hoàn tác', run: () => undoMove(undo) });
+  } else if (skipped) toast('info', `Không chuyển gì: ${skipped} session đã có ở đó.`);
+}
+
+async function undoMove(undo) {
+  const groups = new Map();
+  for (const { from, to } of undo) {
+    const k = `${from.profileId}|${from.accountUuid}|${from.orgUuid}`;
+    if (!groups.has(k)) groups.set(k, { target: { profileId: from.profileId, accountUuid: from.accountUuid, orgUuid: from.orgUuid }, items: [] });
+    groups.get(k).items.push({ ...to, sessionId: from.sessionId });
+  }
+  let n = 0;
+  for (const g of groups.values()) {
+    const r = await api('/api/move', g);
+    if (!r.ok) { toast('crit', errText(r)); break; }
+    n += r.moved;
+  }
+  await load(false);
+  if (n) toast('good', `Đã đưa ${n} session về chỗ cũ.`);
 }
 
 /* closing profiles: two clicks, since it ends the Code-tab sessions running in them */
@@ -715,12 +850,13 @@ async function closeProfiles(btn) {
     await load(false);
   } finally { btn.disabled = false; }
 }
-$('#btn-close-busy').onclick = (e) => closeProfiles(e.currentTarget);
 
 /* ---------- load ---------- */
 let loading = false;
 async function load(force) {
-  if (loading) return;
+  // A re-render mid-drag would drop what is being dragged (a drag that never ended stops counting after a minute).
+  if (loading || (dragKeys && Date.now() - dragAt < 60000)) return;
+  if (dragKeys) endDrag();
   loading = true;
   $('#btn-refresh').classList.add('spin');
   try {
@@ -729,7 +865,7 @@ async function load(force) {
     $('#updated').classList.remove('error');
     $('#banner').innerHTML = data.appFound ? '' :
       `<div class="banner crit">${icon('alert')}<p>Không thấy Claude Desktop bản Microsoft Store (<code>claude-desktop.exe</code> trong WindowsApps). Cài từ <a href="ms-windows-store://search/?query=Claude">Microsoft Store</a> hoặc <a href="https://claude.ai/download" target="_blank" rel="noopener">claude.ai/download</a> rồi bấm cập nhật.</p></div>`;
-    renderProfiles(); renderWhereFilter(); renderSuggest(); renderSessions();
+    renderProfiles(); renderBoard();
     if ($('#dlg-links').open) renderLinks();
   } catch (e) {
     $('#updated').textContent = 'Không kết nối được server: ' + e.message;
@@ -795,36 +931,6 @@ $('#profiles').addEventListener('click', async (e) => {
     load(false);
   }
 });
-
-$('#sessions').addEventListener('click', (e) => {
-  const tr = e.target.closest('tr[data-key]');
-  if (!tr) return;
-  const k = tr.dataset.key;
-  if (selected.has(k)) selected.delete(k); else selected.add(k);
-  renderSessions();
-});
-$('#sel-all').onchange = (e) => {
-  for (const s of visibleSessions()) { if (e.target.checked) selected.add(keyOf(s)); else selected.delete(keyOf(s)); }
-  renderSessions();
-};
-['#f-where', '#f-archived'].forEach(s => $(s).addEventListener('change', renderSessions));
-$('#f-q').addEventListener('input', renderSessions);
-$('#btn-unsel').onclick = () => { selected.clear(); renderSessions(); };
-$('#sel-target').onchange = updateMoveState;
-
-$('#btn-move').onclick = async () => {
-  const [profileId, accountUuid, orgUuid] = $('#sel-target').value.split('|');
-  const items = [...selected].map(k => { const [p, a, o, s] = k.split('|'); return { profileId: p, accountUuid: a, orgUuid: o, sessionId: s }; });
-  $('#btn-move').disabled = true;
-  try {
-    const r = await api('/api/move', { items, target: { profileId, accountUuid, orgUuid } });
-    if (!r.ok) return toast('crit', errText(r));
-    const skip = r.skipped.length ? ` Bỏ qua ${r.skipped.length} (đã ở đó hoặc trùng).` : '';
-    toast('good', `Đã chuyển ${r.moved} session.${skip}`, r.backup ? { label: 'Xem backup', run: () => api('/api/reveal', { backups: true }) } : null);
-    selected.clear();
-    await load(false);
-  } finally { updateMoveState(); }
-};
 
 /* add profile */
 const dlgAdd = $('#dlg-add');
@@ -913,7 +1019,7 @@ async function saveName(input) {
   const r = await api('/api/label', { accountUuid: a.uuid, label });
   if (!r.ok) return toast('crit', errText(r));
   a.label = label || null;
-  renderProfiles(); renderWhereFilter(); renderSuggest(); renderSessions();
+  renderProfiles(); renderBoard();
 }
 $('#links').addEventListener('change', (e) => { if (e.target.matches('input[data-name]')) saveName(e.target); });
 $('#links').addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.matches('input[data-name]')) { e.preventDefault(); e.target.blur(); } });

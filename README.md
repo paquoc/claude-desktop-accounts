@@ -11,8 +11,8 @@ Bảng quản lý nhiều tài khoản Claude Desktop trên Windows, mỗi tài 
   nhất, kèm thời điểm ghi. **Thêm token** cho tài khoản thì có số trực tiếp kèm giờ reset.
 - **Tên tài khoản:** hiện theo email khi app tìm thấy trên máy, không thì theo mã tài khoản (accountUuid). Đặt tên
   riêng được.
-- **Chuyển session ở tab Code** từ tài khoản này sang tài khoản khác: chọn các dòng, chọn nơi đến, bấm Chuyển.
-  File cũ được backup trước.
+- **Chuyển session ở tab Code** từ tài khoản này sang tài khoản khác: mỗi profile một cột, session gom theo thư mục
+  như sidebar của app; kéo thả sang cột khác. File cũ được backup trước, và có nút Hoàn tác.
 
 App đọc file của Claude Desktop trên máy. Không sửa Claude Desktop, không đọc token đăng nhập của nó. App chỉ gọi
 API khi bạn tự thêm token cho một tài khoản (xem [Quota trực tiếp](#quota-trực-tiếp-bằng-token)).
@@ -42,7 +42,7 @@ Muốn tắt hẳn server: mở mục **Cách dùng** › **Tắt server**.
 2. **Tắt hẳn mọi cửa sổ Claude khác** (khay hệ thống › Quit). Link đăng nhập `claude://` có thể mở nhầm vào
    cửa sổ đang chạy.
 3. Bấm **Mở để đăng nhập** trên profile mới rồi đăng nhập.
-4. Nếu profile cũ còn session tab Code của tài khoản này, bảng hiện gợi ý **Chọn để chuyển sang …**.
+4. Nếu profile cũ còn session tab Code của tài khoản này, chúng nằm ở cột "đăng nhập cũ": kéo sang cột profile mới.
 5. Từ đó mở profile bằng nút **Mở**, hoặc bằng shortcut `Claude Work` ở Start Menu (pin vào taskbar được).
 
 Không mở cùng một profile bằng cách khác, ví dụ tự gõ lệnh với một đường dẫn viết khác đi.
@@ -90,14 +90,19 @@ Bấm **Token** trên thẻ để thay hoặc xoá token.
 - **Session tab Code:** sidebar lấy danh sách từ
   `<profile>\claude-code-sessions\<accountUuid>\<orgUuid>\local_*.json`. Nội dung hội thoại nằm ở
   `~/.claude/projects`, mọi profile dùng chung. Chuyển session là chuyển file json sang thư mục của tài khoản đích.
-- **Cả profile nguồn và đích phải đang tắt.** App đang chạy giữ danh sách trong bộ nhớ và có thể ghi đè.
-- Nơi đến là tài khoản đang đăng nhập của mỗi profile. Profile mới đăng nhập mà chưa dùng tab Code thì chưa chuyển
-  vào được: mở tab Code của nó một lần.
+- **Cách chuyển:** mỗi cột là tài khoản đang đăng nhập của một profile, tức đúng những gì sidebar tab Code của nó
+  hiện. Trong cột, session gom theo thư mục như app ("Không có thư mục" là session tạo trong scratch workspace);
+  bấm tên thư mục để thu gọn. Click để chọn, Ctrl+click chọn thêm, Shift+click chọn một dãy, rồi kéo sang cột khác.
+  Kéo tên thư mục thì chuyển cả thư mục. Rê chuột lên session để xem đường dẫn, lần hoạt động cuối và số lượt.
+- **Cả profile nguồn và đích phải đang tắt.** App đang chạy giữ danh sách trong bộ nhớ và có thể ghi đè. Cột của
+  profile đang mở bị khoá và có nút Tắt.
+- Profile mới đăng nhập mà chưa dùng tab Code thì chưa thả vào được: mở tab Code của nó một lần.
+- Session giữ org của nó nếu tài khoản đích có org đó, không thì vào org mà tài khoản đích đang dùng.
 - **Session của lần đăng nhập cũ:** đổi tài khoản ngay trong một profile thì session của tài khoản trước vẫn nằm
-  trong profile đó nhưng sidebar không hiện. Bảng ghi chúng là "đăng nhập cũ". Nếu có profile khác đang đăng nhập
-  tài khoản đó, app hiện gợi ý **Chọn để chuyển sang …**.
-- Mỗi lần chuyển, file gốc được chép vào `.claude\claude-desktop-accounts\backups\<thời điểm>\` và ghi vào `moves.log`.
-  Muốn hoàn tác thì chép file backup về chỗ cũ, rồi xoá bản ở nơi đến.
+  trong profile đó nhưng sidebar không hiện. Chúng nằm ở cột viền nét đứt ghi "đăng nhập cũ"; kéo sang cột khác để
+  dùng lại. Cột này chỉ kéo ra được, không thả vào được.
+- Chuyển xong có nút **Hoàn tác** trong vài giây. Mỗi lần chuyển, file gốc còn được chép vào
+  `.claude\claude-desktop-accounts\backups\<thời điểm>\` và ghi vào `moves.log`.
 
 Đây là cách không chính thức, dựa trên cách Claude Desktop 5.x lưu file. Bản cập nhật sau có thể đổi.
 
