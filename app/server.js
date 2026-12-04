@@ -15,8 +15,11 @@
 //  - Code-tab sessions are <profile>\claude-code-sessions\<accountUuid>\<orgUuid>\local_<id>.json. Each points at a
 //    Claude Code transcript in ~/.claude/projects through cliSessionId, which every profile shares. Moving a session
 //    to another account means moving that file into the other account's folder.
-//  - <profile>\plan-usage-history.json holds the quota the app last saw, per org. That is the only quota source:
-//    this tool reads Claude Desktop's files and never calls an API.
+//  - <profile>\plan-usage-history.json holds the quota the app last saw, per org, without reset times.
+//
+// Live quota: the user can give an account a token from `claude setup-token`. The rate-limit headers of a 1-token
+// Haiku request then give the 5-hour and weekly use with their reset times (the same probe Claude Usage makes).
+// Tokens stay in tokens.json and in this process; the page only gets percentages, reset times and errors.
 'use strict';
 
 const http = require('http');
@@ -55,6 +58,8 @@ const APP_DIR = path.join(CLAUDE_HOME, 'claude-desktop-accounts');
 const STATE = path.join(APP_DIR, 'state.json');
 const BACKUPS = path.join(APP_DIR, 'backups');
 const MOVES_LOG = path.join(APP_DIR, 'moves.log');
+const TOKENS = path.join(APP_DIR, 'tokens.json');
+const USAGE_ACCOUNTS = path.join(CLAUDE_HOME, 'accounts');   // Claude Usage's <name>.json token files
 const HTML = path.join(__dirname, 'index.html');
 const LOG = path.join(__dirname, 'server.log');
 
@@ -100,6 +105,100 @@ function readState() {
 function writeState(s) {
   fs.mkdirSync(APP_DIR, { recursive: true });
   writeAtomic(STATE, JSON.stringify(s, null, 2) + '\n');
+}
+
+/* ---------- tokens and live quota ---------- */
+// tokens.json: { "<accountUuid>": { "token": "sk-ant-oat01-...", "added": <unix time>, "org": "<org uuid or null>" } }
+function readTokens() {
+  const t = tryJson(TOKENS);
+  return t && typeof t === 'object' ? t : {};
+}
+function writeTokens(t) {
+  fs.mkdirSync(APP_DIR, { recursive: true });
+  writeAtomic(TOKENS, JSON.stringify(t, null, 2) + '\n');
+}
+
+// A terminal copy can carry wrap padding or surrounding text ("export CLAUDE_CODE_OAUTH_TOKEN=..."); keep just the token.
+const cleanToken = (raw) => (String(raw || '').replace(/\s+/g, '').match(/sk-ant-[\w-]+/) || [''])[0];
+
+// Claude Usage keeps one token per <name>.json; offering those saves running setup-token again.
+function usageAccountToken(name) {
+  if (!NAME_RE.test(name)) return null;
+  try { return readJson(path.join(USAGE_ACCOUNTS, `${name}.json`)).env.CLAUDE_CODE_OAUTH_TOKEN || null; } catch { return null; }
+}
+function usageAccountNames() {
+  try { return fs.readdirSync(USAGE_ACCOUNTS).filter(f => f.endsWith('.json')).map(f => f.slice(0, -5)).filter(n => NAME_RE.test(n)).sort(); } catch { return []; }
+}
+
+const API = 'https://api.anthropic.com/v1/messages';
+const PROBE_BODY = JSON.stringify({
+  model: 'claude-haiku-5-5', max_tokens: 1,
+  system: "You are Claude Code, Anthropic's official CLI for Claude.",
+  messages: [{ role: 'user', content: 'hi' }],
+});
+const LIVE_MS = 60000;
+
+// Tokens from `claude setup-token` lack the user:profile scope that /api/oauth/usage needs, so the quota is read
+// from the rate-limit headers, which come on a 429 too.
+async function probe(token) {
+  const r = { ok: false, at: now() };
+  try {
+    const res = await fetch(API, {
+      method: 'POST',
+      headers: {
+        authorization: `Bearer ${token}`, 'anthropic-beta': 'oauth-2025-04-20',
+        'anthropic-version': '2023-06-01', 'content-type': 'application/json',
+      },
+      body: PROBE_BODY,
+      signal: AbortSignal.timeout(15000),
+    });
+    const body = await res.text();
+    const h = (k) => res.headers.get('anthropic-ratelimit-unified-' + k);
+    const num = (v) => (v == null || v === '' || !Number.isFinite(Number(v)) ? null : Number(v));
+    r.httpStatus = res.status;
+    r.org = res.headers.get('anthropic-organization-id') || null;
+    r.status = h('status');
+    // Utilization is a fraction; the page works in percent like Claude Desktop's own samples.
+    const limit = (k) => { const u = num(h(`${k}-utilization`)); return { util: u == null ? null : u * 100, reset: num(h(`${k}-reset`)), status: h(`${k}-status`) }; };
+    r.fiveHour = limit('5h');
+    r.sevenDay = limit('7d');
+    if (r.fiveHour.util != null || r.sevenDay.util != null) r.ok = true;
+    else { try { r.error = JSON.parse(body).error.message; } catch { r.error = `HTTP ${res.status}`; } }
+  } catch (e) {
+    r.error = (e.cause && e.cause.message) || e.message;
+  }
+  return r;
+}
+
+const liveCache = new Map();   // accountUuid -> { token, result }
+let livePending = null;
+
+// One probe per account with a token, at most once a minute unless forced. A probe for a replaced token is dropped.
+async function liveUsage(force) {
+  while (livePending) await livePending;
+  const tokens = readTokens();
+  for (const uuid of liveCache.keys()) if (!tokens[uuid]) liveCache.delete(uuid);
+  const due = Object.entries(tokens).filter(([uuid, t]) => {
+    const hit = liveCache.get(uuid);
+    return t && t.token && (force || !hit || hit.token !== t.token || Date.now() - hit.result.at * 1000 >= LIVE_MS);
+  });
+  if (due.length) {
+    livePending = Promise.all(due.map(async ([uuid, t]) => {
+      liveCache.set(uuid, { token: t.token, result: await probe(t.token) });
+    })).then(() => {
+      log('live quota: ' + due.map(([uuid]) => {
+        const r = liveCache.get(uuid).result;
+        return r.ok ? `${uuid.slice(0, 8)} 5h=${Math.round(r.fiveHour.util ?? 0)}% 7d=${Math.round(r.sevenDay.util ?? 0)}%` : `${uuid.slice(0, 8)} error`;
+      }).join(' | '));
+    }).finally(() => { livePending = null; });
+    await livePending;
+  }
+  const out = {};
+  for (const [uuid, t] of Object.entries(tokens)) {
+    const hit = liveCache.get(uuid);
+    out[uuid] = { added: t.added || null, tokenOrg: t.org || null, ...(hit ? hit.result : { ok: false, error: 'pending' }) };
+  }
+  return out;
 }
 
 /* ---------- profiles ---------- */
@@ -439,9 +538,9 @@ async function moveSessions(items, target) {
 }
 
 /* ---------- page state ---------- */
-async function overview() {
+async function overview(force) {
   const profiles = profileList();
-  const running = await runningDesktops();
+  const [running, live] = await Promise.all([runningDesktops(), liveUsage(force)]);
   const state = readState();
   const { labels } = state;
   const emails = rememberEmails(state, profiles);
@@ -468,7 +567,37 @@ async function overview() {
     profiles: outProfiles,
     accounts: [...seen.values()].map(s => ({ uuid: s.uuid, orgs: [...s.orgs], profiles: s.profiles, label: labels[s.uuid] || null, email: emails[s.uuid] || null })),
     sessions: listSessions(profiles),
+    live,
+    usageAccounts: usageAccountNames(),
   };
+}
+
+// Saves a token for an account after Anthropic accepts it. The org the token answers for is compared with the
+// orgs the account's Code tab uses; a mismatch is reported, not refused, because an account can be in several orgs.
+async function saveToken(body) {
+  const uuid = String(body.accountUuid || '').toLowerCase();
+  if (!UUID_RE.test(uuid)) return { ok: false, code: 'bad_request' };
+  let token;
+  if (body.usageAccount) {
+    token = usageAccountToken(String(body.usageAccount));
+    if (!token) return { ok: false, code: 'usage_missing' };
+  } else {
+    token = cleanToken(body.token);
+    if (!/^sk-ant-[\w-]+$/.test(token)) return { ok: false, code: 'bad_token' };
+  }
+  const tokens = readTokens();
+  const dupe = Object.entries(tokens).find(([u, t]) => u !== uuid && t && t.token === token);
+  if (dupe) return { ok: false, code: 'token_exists', detail: dupe[0] };
+  const check = await probe(token);
+  if (!check.ok) return { ok: false, code: 'token_rejected', detail: check.error };
+  const orgs = new Set();
+  for (const p of profileList()) for (const a of profileInfo(p).accounts) if (a.uuid === uuid) a.orgs.forEach(o => orgs.add(o));
+  const orgMismatch = Boolean(check.org && orgs.size && !orgs.has(check.org));
+  tokens[uuid] = { token, added: now(), org: check.org };
+  writeTokens(tokens);
+  liveCache.set(uuid, { token, result: check });
+  log(`token saved for ${uuid}${orgMismatch ? ` (org ${check.org} not among the account's orgs)` : ''}`);
+  return { ok: true, orgMismatch };
 }
 
 /* ---------- opening the page ---------- */
@@ -568,6 +697,18 @@ async function handle(req, res) {
       const s = readState();
       if (label) s.labels[uuid] = label; else delete s.labels[uuid];
       writeState(s);
+      return json(res, { ok: true });
+    }
+    case '/api/token':
+      return json(res, await saveToken(body));
+    case '/api/token-remove': {
+      const uuid = String(body.accountUuid || '').toLowerCase();
+      const tokens = readTokens();
+      if (!tokens[uuid]) return json(res, { ok: false, code: 'not_found' });
+      delete tokens[uuid];
+      writeTokens(tokens);
+      liveCache.delete(uuid);
+      log(`token removed for ${uuid}`);
       return json(res, { ok: true });
     }
     case '/api/move':

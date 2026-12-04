@@ -140,7 +140,20 @@
   .bar-track { height: 8px; border-radius: 999px; background: var(--track); overflow: hidden; }
   .bar-fill { height: 100%; border-radius: 999px; transition: width .6s ease; }
   .reset { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
-  .source { font-size: 11.5px; color: var(--muted); }
+  .source { font-size: 11.5px; color: var(--muted); display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .source .live { display: inline-flex; align-items: center; gap: 5px; font-weight: 600; color: var(--good-ink); }
+  .source .live::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--good); }
+  /* Where the numbers come from, with the token control on the right. */
+  .source-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 26px; margin-top: -4px; }
+  .source-row .source { min-width: 0; }
+  .source.bad { color: var(--crit-ink); }
+  .pill { flex: none; display: inline-flex; align-items: center; gap: 5px; height: 26px; padding: 0 10px; border-radius: 999px;
+          border: 1px solid transparent; background: var(--accent-soft); color: var(--accent); font: 600 11.5px/1 var(--font-body);
+          cursor: pointer; white-space: nowrap; transition: border-color .15s, background .15s, color .15s; }
+  .pill:hover { border-color: var(--accent); }
+  .pill svg.i { width: 13px; height: 13px; }
+  .pill.ghost { width: 26px; padding: 0; justify-content: center; background: transparent; color: var(--muted); }
+  .pill.ghost:hover { color: var(--ink); background: var(--surface-2); border-color: var(--line); }
   .err { font-size: 12.5px; color: var(--crit-ink); background: var(--crit-soft); border-radius: 10px; padding: 8px 10px; word-break: break-word; }
   .card-foot { margin-top: auto; display: grid; gap: 8px; }
   .card-foot .row { display: flex; gap: 8px; }
@@ -216,6 +229,12 @@
                 font: 400 14px var(--font-body); padding: 0 12px; width: 100%; }
   .form input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
   .form-note { margin: -6px 0 0; font-size: 12px; font-weight: 400; color: var(--muted); }
+  .form input.mono { font-family: var(--font-mono); font-size: 13px; }
+  .form select { height: 40px; }
+  .form ol { margin: 0; padding-left: 18px; font-size: 13px; color: var(--ink-2); display: grid; gap: 4px; }
+  .or { display: flex; align-items: center; gap: 10px; font-size: 12px; color: var(--muted); }
+  .or::before, .or::after { content: ""; flex: 1; height: 1px; background: var(--line); }
+  .form-actions .btn.danger { margin-right: auto; }
   .form-error { font-size: 13px; color: var(--crit-ink); background: var(--crit-soft); border-radius: 10px; padding: 9px 12px; }
   .form-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 4px; }
   .links { display: grid; gap: 10px; }
@@ -255,6 +274,7 @@
   <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
   <symbol id="i-chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></symbol>
   <symbol id="i-power" viewBox="0 0 24 24"><path d="M12 3v9"/><path d="M6.4 6.4a8 8 0 1 0 11.2 0"/></symbol>
+  <symbol id="i-key" viewBox="0 0 24 24"><circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M17 6l3 3M14 9l2 2"/></symbol>
   <symbol id="i-windows" viewBox="0 0 24 24"><rect x="3" y="6" width="13" height="11" rx="2"/><path d="M8 3h11a2 2 0 0 1 2 2v9"/></symbol>
 </svg>
 
@@ -309,7 +329,7 @@
         <li><strong>Thêm profile</strong> cho mỗi tài khoản phụ; acc đã từng đăng nhập thì chọn ở ô <em>Dành cho tài khoản</em>. App tạo thư mục <code>%APPDATA%\Claude-&lt;tên&gt;</code> và shortcut <code>Claude &lt;tên&gt;</code> ở Start Menu.</li>
         <li>Lần đầu đăng nhập: tắt hẳn các cửa sổ Claude khác (khay hệ thống › Quit), rồi bấm <strong>Mở</strong> trên profile mới. Link đăng nhập <code>claude://</code> có thể mở nhầm vào cửa sổ đang chạy.</li>
         <li>Tài khoản hiện theo email khi app tìm thấy, không thì theo mã (accountUuid). <strong>Đặt tên tài khoản</strong> để đổi tên hiển thị.</li>
-        <li>Quota là số Claude Desktop tự ghi lần gần nhất nó hiện usage. Muốn số mới thì mở profile đó và xem usage trong app.</li>
+        <li>Quota mặc định là số Claude Desktop tự ghi lần gần nhất nó hiện usage, không có giờ reset. <strong>Thêm token</strong> (từ <code>claude setup-token</code>) cho một tài khoản để xem quota trực tiếp kèm giờ reset, cập nhật mỗi phút.</li>
         <li><strong>Chuyển session</strong>: chọn các dòng trong bảng, chọn nơi đến rồi bấm Chuyển. Cả profile nguồn và đích phải đang tắt. File cũ được backup trước khi chuyển.</li>
       </ol>
       <p>Nội dung hội thoại nằm ở <code>~/.claude/projects</code>, mọi profile dùng chung; chuyển session chỉ đổi nơi nó hiện ở sidebar.</p>
@@ -353,6 +373,34 @@
   <p class="lead">Các tài khoản Claude thấy trong những profile trên máy. Email lấy từ cache của tài khoản đang đăng nhập và từ Claude Code, nên acc đăng nhập từ trước khi có tính năng này có thể chưa có. Đặt tên riêng nếu muốn; tên lưu khi rời ô hoặc bấm Enter.</p>
   <div class="links" id="links"></div>
   <div class="form-actions" style="margin-top:16px"><button class="btn" type="button" data-close>Xong</button></div>
+</dialog>
+
+<dialog id="dlg-token">
+  <h2>Token quota trực tiếp</h2>
+  <p class="lead" id="tok-lead"></p>
+  <form class="form" id="form-token" method="dialog">
+    <ol>
+      <li>Đăng nhập đúng tài khoản này trong Claude Code (<code>claude</code>, rồi <code>/login</code>).</li>
+      <li>Chạy <code>claude setup-token</code> và copy token nó in ra (dạng <code>sk-ant-oat01-…</code>).</li>
+      <li>Dán vào ô dưới. Token được kiểm tra với Anthropic trước khi lưu.</li>
+    </ol>
+    <label>Token
+      <input id="tok-input" class="mono" type="password" autocomplete="off" spellcheck="false" placeholder="sk-ant-oat01-…">
+    </label>
+    <div id="tok-usage-wrap" hidden>
+      <div class="or">hoặc</div>
+      <label>Dùng token đã lưu trong Claude Usage
+        <select id="tok-usage"></select>
+      </label>
+    </div>
+    <p class="form-note">Token lưu ở <code>.claude\claude-desktop-accounts\tokens.json</code> và không gửi lên trang. Ai có token là dùng được quota của tài khoản đó. Mỗi phút app gửi 1 request Haiku 1 token để đọc quota, gần như không tốn.</p>
+    <div class="form-error" id="tok-err" hidden></div>
+    <div class="form-actions">
+      <button class="btn danger" type="button" id="tok-remove" hidden><svg class="i"><use href="#i-trash"/></svg>Xoá token</button>
+      <button class="btn" type="button" data-close>Huỷ</button>
+      <button class="btn primary" type="submit" id="tok-ok">Lưu</button>
+    </div>
+  </form>
 </dialog>
 
 <div class="toasts" id="toasts" aria-live="polite"></div>
@@ -427,15 +475,40 @@ function bar(label, pct, reset) {
 
 // Claude Desktop records the percentages it shows, without reset times, so the age of the sample is what tells
 // whether a number is still current (a 5-hour figure older than 5 hours has reset since).
+// With a token for the account, the live numbers (and their reset times) win; the recorded sample is the fallback.
 function quotaBlock(p) {
   if (!p.signedIn) return '';
+  const uuid = esc(p.accountUuid);
+  const live = data.live && data.live[p.accountUuid];
+  const row = (text, btn, cls = '') => `<div class="source-row"><div class="source${cls}">${text}</div>${btn}</div>`;
+  if (live && live.ok) {
+    const blocked = live.status === 'rejected' ? `<p class="note warn">Đã hết quota, mở lại khi reset.</p>` : '';
+    return `<div class="meters">${bar('Phiên 5 giờ', live.fiveHour.util, live.fiveHour.reset)}${bar('Tuần', live.sevenDay.util, live.sevenDay.reset)}</div>
+      ${blocked}${orgWarn(p)}
+      ${row(`<span class="live">Trực tiếp</span> · ${esc(ago(live.at))}`,
+        `<button class="pill ghost" data-token="${uuid}" title="Thay hoặc xoá token">${icon('key')}</button>`)}`;
+  }
   const acct = p.accounts.find(a => a.uuid === p.accountUuid);
   const samples = (acct ? acct.orgs : []).map(o => p.lastSample[o]).filter(Boolean).sort((a, b) => b.t - a.t);
-  if (!samples.length) return `<p class="note">Chưa có số quota. Mở profile này và xem usage trong app, Claude Desktop sẽ ghi lại.</p>`;
   const s = samples[0];
-  const age = Date.now() / 1000 - s.t;
-  return `<div class="meters">${bar('Phiên 5 giờ', s.fiveHour, 0)}${bar('Tuần', s.sevenDay, 0)}</div>
-    <div class="source">Claude Desktop ghi ${esc(ago(s.t))} (${clock(s.t)})${age > 5 * 3600 && Number.isFinite(s.fiveHour) ? ' · phiên 5 giờ đã reset từ đó' : ''}</div>`;
+  const meters = s ? `<div class="meters">${bar('Phiên 5 giờ', s.fiveHour, 0)}${bar('Tuần', s.sevenDay, 0)}</div>`
+    : `<p class="note">Chưa có số quota. Mở profile này và xem usage trong app, hoặc thêm token.</p>`;
+  const stale = s && Date.now() / 1000 - s.t > 5 * 3600 && Number.isFinite(s.fiveHour) ? ' · 5 giờ đã reset' : '';
+  const recorded = s ? `<span title="Số Claude Desktop ghi lúc ${esc(clock(s.t))}, không có giờ reset">Desktop ghi ${esc(ago(s.t))}${stale}</span>` : '';
+  if (live) {
+    return `${meters}${row(`<span title="${esc(live.error || '')}">Token lỗi${s ? ', đang hiện số cũ' : ''}</span>`,
+      `<button class="pill" data-token="${uuid}">${icon('key')}Thay token</button>`, ' bad')}`;
+  }
+  return `${meters}${row(recorded,
+    `<button class="pill" data-token="${uuid}" title="Thêm token để xem quota trực tiếp kèm giờ reset">${icon('key')}Thêm token</button>`)}`;
+}
+
+// The token answers for one org; if the account's Code tab uses others, the numbers may be another org's quota.
+function orgWarn(p) {
+  const live = data.live && data.live[p.accountUuid];
+  const acct = p.accounts.find(a => a.uuid === p.accountUuid);
+  if (!live || !live.org || !acct || !acct.orgs.length || acct.orgs.includes(live.org)) return '';
+  return `<p class="note warn">Token thuộc org ${esc(short(live.org))}, khác org mà profile này dùng (${acct.orgs.map(short).map(esc).join(', ')}). Có thể token được tạo bằng tài khoản khác.</p>`;
 }
 
 function renderProfiles() {
@@ -683,6 +756,10 @@ const ERR = {
   bad_name: () => 'Tên chỉ gồm chữ không dấu, số, . - _ (tối đa 40 ký tự).',
   exists: () => 'Đã có profile tên này.',
   not_found: () => 'Không tìm thấy, bấm cập nhật rồi thử lại.',
+  bad_token: () => 'Không thấy token sk-ant-… trong đoạn đã dán. Copy lại dòng token mà claude setup-token in ra.',
+  token_exists: (d) => `Token này đã được lưu cho ${esc(accountLabel(d))}.`,
+  token_rejected: (d) => `Anthropic từ chối token này (${esc(d || 'không rõ lý do')}). Tạo token mới bằng claude setup-token.`,
+  usage_missing: () => 'Không đọc được token của account này trong Claude Usage.',
 };
 const errText = (r) => (ERR[r.code] ? ERR[r.code](r.detail) : esc(r.detail || r.code || 'Lỗi không rõ'));
 
@@ -700,6 +777,8 @@ $('#profiles').addEventListener('click', async (e) => {
     setTimeout(() => load(false), 2500);
   } else if (b.dataset.close) {
     closeProfiles(b);
+  } else if (b.dataset.token) {
+    openToken(b.dataset.token);
   } else if (b.dataset.name) {
     openNames(b.dataset.name);
   } else if (b.dataset.reveal) {
@@ -838,6 +917,68 @@ async function saveName(input) {
 }
 $('#links').addEventListener('change', (e) => { if (e.target.matches('input[data-name]')) saveName(e.target); });
 $('#links').addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.matches('input[data-name]')) { e.preventDefault(); e.target.blur(); } });
+
+/* live-quota token */
+const dlgToken = $('#dlg-token');
+let tokenFor = null;
+function openToken(uuid) {
+  if (!data) return;
+  tokenFor = uuid;
+  const has = Boolean(data.live && data.live[uuid]);
+  const a = data.accounts.find(x => x.uuid === uuid);
+  $('#tok-lead').innerHTML = `${has ? 'Thay hoặc xoá' : 'Thêm'} token cho <strong>${esc(accountLabel(uuid))}</strong>${a && a.email && accountLabel(uuid) !== a.email ? ` (${esc(a.email)})` : ''}. Có token, thẻ hiện quota trực tiếp kèm giờ reset thay cho số Claude Desktop ghi lần trước.`;
+  const cur = data.live && data.live[uuid];
+  $('#tok-input').value = ''; $('#tok-input').disabled = false;
+  $('#tok-err').textContent = cur && !cur.ok ? `Token hiện tại không dùng được: ${cur.error || 'lỗi không rõ'}` : '';
+  $('#tok-err').hidden = !(cur && !cur.ok);
+  $('#tok-remove').hidden = !has; $('#tok-remove').classList.remove('armed'); $('#tok-remove').lastChild.textContent = 'Xoá token';
+  const names = data.usageAccounts || [];
+  $('#tok-usage-wrap').hidden = !names.length;
+  $('#tok-usage').innerHTML = '<option value="">Không dùng</option>' + names.map(n => `<option value="${esc(n)}">${esc(n)}</option>`).join('');
+  dlgToken.showModal(); $('#tok-input').focus();
+}
+// claude setup-token hard-wraps the long token over indented lines, and people often grab the text around it too.
+$('#tok-input').addEventListener('paste', (e) => {
+  const text = e.clipboardData && e.clipboardData.getData('text');
+  if (!text) return;
+  e.preventDefault();
+  const lines = text.split(/\r?\n/).map(l => l.trim());
+  const i = lines.findIndex(l => l.includes('sk-ant-'));
+  if (i < 0) { e.target.value = text.replace(/\s+/g, ''); return; }
+  let token = lines[i].slice(lines[i].indexOf('sk-ant-')).match(/^sk-ant-[\w-]*/)[0];
+  for (let j = i + 1; j < lines.length && /^[\w-]+$/.test(lines[j]); j++) token += lines[j];
+  e.target.value = token;
+});
+$('#tok-usage').onchange = () => { $('#tok-input').disabled = Boolean($('#tok-usage').value); };
+$('#form-token').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const usageAccount = $('#tok-usage').value || undefined;
+  const token = $('#tok-input').value.replace(/\s+/g, '');
+  if (!usageAccount && !token) { $('#tok-err').textContent = 'Dán token hoặc chọn một account của Claude Usage.'; $('#tok-err').hidden = false; return; }
+  const btn = $('#tok-ok');
+  btn.disabled = true; btn.textContent = 'Đang kiểm tra…'; $('#tok-err').hidden = true;
+  try {
+    const r = await api('/api/token', { accountUuid: tokenFor, token: usageAccount ? undefined : token, usageAccount });
+    if (!r.ok) { $('#tok-err').innerHTML = errText(r); $('#tok-err').hidden = false; return; }
+    dlgToken.close();
+    toast(r.orgMismatch ? 'info' : 'good', r.orgMismatch
+      ? `Đã lưu token, nhưng nó thuộc org khác với org profile đang dùng. Kiểm tra lại token có tạo đúng bằng ${esc(accountLabel(tokenFor))} không.`
+      : `Đã lưu token cho ${esc(accountLabel(tokenFor))}. Quota giờ là số trực tiếp.`);
+    await load(false);
+  } catch (err) {
+    $('#tok-err').textContent = 'Không gửi được: ' + err.message; $('#tok-err').hidden = false;
+  } finally { btn.disabled = false; btn.textContent = 'Lưu'; }
+});
+$('#tok-remove').onclick = async (e) => {
+  const b = e.currentTarget;
+  if (!b.classList.contains('armed')) { b.classList.add('armed'); b.lastChild.textContent = 'Bấm lần nữa để xoá'; return; }
+  const r = await api('/api/token-remove', { accountUuid: tokenFor });
+  b.lastChild.textContent = 'Xoá token';
+  if (!r.ok) return toast('crit', errText(r));
+  dlgToken.close();
+  toast('good', `Đã xoá token của ${esc(accountLabel(tokenFor))}. Quota quay về số Claude Desktop ghi.`);
+  load(false);
+};
 
 $('#btn-backups').onclick = async () => { const r = await api('/api/reveal', { backups: true }); if (!r.ok) toast('info', 'Chưa có backup nào.'); };
 $('#btn-quit').onclick = async () => { await api('/api/quit', {}); $('#updated').textContent = 'Server đã tắt. Mở lại bằng shortcut Claude Desktop Accounts.'; };

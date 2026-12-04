@@ -7,15 +7,15 @@ Bảng quản lý nhiều tài khoản Claude Desktop trên Windows, mỗi tài 
 - **Mở / chuyển / tắt:** bấm **Mở** để chạy profile, hoặc đưa cửa sổ của nó lên trước nếu đang chạy. Thẻ của profile
   đang mở sáng viền xanh. **Tắt** tắt hẳn profile (như Quit ở khay hệ thống); các phiên Claude Code đang chạy trong
   cửa sổ đó dừng theo, nên phải bấm hai lần.
-- **Quota:** % đã dùng của phiên 5 giờ và tuần cho từng tài khoản. Đây là số Claude Desktop tự ghi lần gần nhất,
-  kèm thời điểm ghi.
+- **Quota:** % đã dùng của phiên 5 giờ và tuần cho từng tài khoản. Mặc định là số Claude Desktop tự ghi lần gần
+  nhất, kèm thời điểm ghi. **Thêm token** cho tài khoản thì có số trực tiếp kèm giờ reset.
 - **Tên tài khoản:** hiện theo email khi app tìm thấy trên máy, không thì theo mã tài khoản (accountUuid). Đặt tên
   riêng được.
 - **Chuyển session ở tab Code** từ tài khoản này sang tài khoản khác: chọn các dòng, chọn nơi đến, bấm Chuyển.
   File cũ được backup trước.
 
-App chỉ đọc file của Claude Desktop trên máy và không gọi API nào. Không sửa Claude Desktop, không đọc token
-đăng nhập của nó.
+App đọc file của Claude Desktop trên máy. Không sửa Claude Desktop, không đọc token đăng nhập của nó. App chỉ gọi
+API khi bạn tự thêm token cho một tài khoản (xem [Quota trực tiếp](#quota-trực-tiếp-bằng-token)).
 
 ## Cần có
 
@@ -62,6 +62,28 @@ Không mở cùng một profile bằng cách khác, ví dụ tự gõ lệnh v�
   profile đang đăng nhập tài khoản đó. Muốn đặt tên khác thì bấm nút bút chì trên thẻ, hoặc **Đặt tên tài khoản** ở
   thanh trên cùng. Tên và email lưu ở `.claude\claude-desktop-accounts\state.json`.
 
+## Quota trực tiếp bằng token
+
+`plan-usage-history.json` không có giờ reset và chỉ mới khi bạn mở profile. Muốn số trực tiếp:
+
+1. Đăng nhập tài khoản đó trong Claude Code (`claude`, rồi `/login`), chạy `claude setup-token` và copy token
+   (dạng `sk-ant-oat01-…`).
+2. Trên thẻ profile, bấm **Thêm token** (dưới thanh quota), dán token, bấm Lưu. Token được kiểm
+   tra với Anthropic trước khi lưu.
+3. Nếu đã dùng [Claude Usage](../claude-usage) thì không cần tạo token mới: chọn account ở ô **Dùng token đã lưu
+   trong Claude Usage** (đọc từ `~/.claude/accounts/<tên>.json`).
+
+Từ đó thẻ hiện nhãn **Trực tiếp**, % phiên 5 giờ và tuần kèm giờ reset. Số liệu lấy từ header rate-limit của một
+request Haiku 1 token, tối đa mỗi phút một lần cho mỗi tài khoản (bấm cập nhật để lấy ngay), gần như không tốn quota.
+Bấm **Token** trên thẻ để thay hoặc xoá token.
+
+- Token lưu ở `.claude\claude-desktop-accounts\tokens.json`, chỉ server đọc; trang chỉ nhận %, giờ reset và lỗi.
+  **Token là mật khẩu**: ai có nó là dùng được quota của tài khoản đó.
+- App so org của token với org mà tab Code của profile dùng. Khác org thì thẻ cảnh báo: có thể token được tạo bằng
+  tài khoản khác.
+- Token hết hạn hoặc bị thu hồi thì thẻ báo lỗi và quay về số Claude Desktop ghi. Tạo token mới rồi bấm **Thay token**.
+- Máy phải gọi thẳng được `api.anthropic.com`.
+
 ## Chuyển session ở tab Code
 
 - **Chat thường** lưu trên server theo tài khoản, không chuyển được.
@@ -90,7 +112,7 @@ Không mở cùng một profile bằng cách khác, ví dụ tự gõ lệnh v�
 ## Gỡ cài đặt
 
 1. Tắt server.
-2. Xoá thư mục `%USERPROFILE%\.claude\claude-desktop-accounts` và file `Claude Desktop Accounts.bat` trên Desktop.
+2. Xoá thư mục `%USERPROFILE%\.claude\claude-desktop-accounts` (gồm cả `tokens.json`) và file `Claude Desktop Accounts.bat` trên Desktop.
 
 Profile và shortcut `Claude <tên>` vẫn còn và dùng được. Muốn bỏ một profile thì bấm nút thùng rác trên thẻ của nó
 trước khi gỡ: shortcut bị xoá, thư mục vào Thùng rác.
