@@ -216,6 +216,7 @@ function defaultProfileDir() {
 }
 
 const shortcutFile = (name) => path.join(START_MENU, `Claude ${name}.lnk`);
+const desktopShortcutFile = (p) => path.join(desktopDir(), `Claude ${p.isDefault ? 'Mặc định' : p.name}.lnk`);
 
 function profileList() {
   const list = [{ id: 'default', name: null, dir: defaultProfileDir(), isDefault: true }];
@@ -408,27 +409,100 @@ async function quitProfile(p) {
 }
 
 /* ---------- create / remove profiles ---------- */
+// The alias is a reparse point with no icon of its own, so shortcuts get claude.ico, built from the logo PNGs in the
+// Store package (its install folder changes with each update, so the icon is copied out instead of pointed at).
+const ICON = path.join(APP_DIR, 'claude.ico');
+const ICON_SIZES = [16, 20, 24, 32, 40, 48, 64, 256];
+
+function packageDir() {
+  try {
+    return execFileSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command',
+      "(Get-AppxPackage | Where-Object PackageFamilyName -like 'Claude_*' | Select-Object -First 1).InstallLocation"],
+    { encoding: 'utf8', windowsHide: true }).trim() || null;
+  } catch { return null; }
+}
+
+// An .ico may hold PNG images as they are: a 6-byte header, a 16-byte entry per image, then the PNGs.
+function buildIcon() {
+  const dir = packageDir();
+  if (!dir) return false;
+  const pngs = [];
+  for (const size of ICON_SIZES) {
+    for (const suffix of ['_altform-unplated', '']) {
+      const file = path.join(dir, 'assets', `Square44x44Logo.targetsize-${size}${suffix}.png`);
+      let buf;
+      try { buf = fs.readFileSync(file); } catch { continue; }
+      if (buf.length < 24 || buf.readUInt32BE(12) !== 0x49484452) continue;   // 'IHDR'
+      pngs.push({ w: buf.readUInt32BE(16), h: buf.readUInt32BE(20), buf });
+      break;
+    }
+  }
+  if (!pngs.length) return false;
+  const head = Buffer.alloc(6 + 16 * pngs.length);
+  head.writeUInt16LE(1, 2);
+  head.writeUInt16LE(pngs.length, 4);
+  let offset = head.length;
+  pngs.forEach((img, i) => {
+    const e = 6 + 16 * i;
+    head.writeUInt8(img.w >= 256 ? 0 : img.w, e);
+    head.writeUInt8(img.h >= 256 ? 0 : img.h, e + 1);
+    head.writeUInt16LE(1, e + 4);
+    head.writeUInt16LE(32, e + 6);
+    head.writeUInt32LE(img.buf.length, e + 8);
+    head.writeUInt32LE(offset, e + 12);
+    offset += img.buf.length;
+  });
+  fs.mkdirSync(APP_DIR, { recursive: true });
+  writeAtomic(ICON, Buffer.concat([head, ...pngs.map(x => x.buf)]));
+  return true;
+}
+function iconLocation() {
+  if (fs.existsSync(ICON) || buildIcon()) return ICON + ',0';
+  return ALIAS + ',0';
+}
+
 // The folder must exist in the real %APPDATA% before the first launch, or the Store app writes it into
 // its package's virtual AppData instead. Paths travel through env vars to avoid quoting.
 const PS_SHORTCUT = `
 $sh = New-Object -ComObject WScript.Shell
 $l = $sh.CreateShortcut($env:CDA_LNK)
 $l.TargetPath = $env:CDA_EXE
-$l.Arguments = '--user-data-dir="' + $env:CDA_DIR + '"'
-$l.IconLocation = $env:CDA_EXE + ',0'
+$l.Arguments = $env:CDA_ARGS
+$l.IconLocation = $env:CDA_ICON
 $l.Description = 'Claude Desktop - profile ' + $env:CDA_NAME + ' (claude-desktop-accounts)'
 $l.Save()`;
+
+// WScript.Shell cannot save to a file name with non-ANSI characters ("Claude Mặc định"), so it saves under a
+// temporary name and Node renames it.
+function writeShortcut(lnk, p) {
+  fs.mkdirSync(path.dirname(lnk), { recursive: true });
+  const tmp = path.join(path.dirname(lnk), `cda-${process.pid}-${Date.now()}.lnk`);
+  try {
+    execFileSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', PS_SHORTCUT], {
+      env: {
+        ...process.env, CDA_LNK: tmp, CDA_EXE: ALIAS, CDA_ICON: iconLocation(),
+        CDA_ARGS: p.isDefault ? '' : `--user-data-dir="${p.dir}"`, CDA_NAME: p.isDefault ? 'default' : p.name,
+      },
+      windowsHide: true, encoding: 'utf8',
+    });
+    fs.renameSync(tmp, lnk);
+  } finally { fs.rmSync(tmp, { force: true }); }
+}
 
 function createProfile(name) {
   const dir = path.join(APPDATA, PROFILE_PREFIX + name);
   if (fs.existsSync(dir)) throw Object.assign(new Error('exists'), { code: 'exists' });
   fs.mkdirSync(dir, { recursive: true });
-  fs.mkdirSync(START_MENU, { recursive: true });
-  execFileSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', PS_SHORTCUT], {
-    env: { ...process.env, CDA_LNK: shortcutFile(name), CDA_EXE: ALIAS, CDA_DIR: dir, CDA_NAME: name },
-    windowsHide: true, encoding: 'utf8',
-  });
+  writeShortcut(shortcutFile(name), { name, dir, isDefault: false });
   return dir;
+}
+
+// Also rewrites the profile's Start Menu shortcut, so one made before claude.ico existed gets the icon too.
+function createDesktopShortcut(p) {
+  const lnk = desktopShortcutFile(p);
+  writeShortcut(lnk, p);
+  if (!p.isDefault && fs.existsSync(shortcutFile(p.name))) writeShortcut(shortcutFile(p.name), p);
+  return lnk;
 }
 
 const PS_RECYCLE = `
@@ -437,8 +511,7 @@ Add-Type -AssemblyName Microsoft.VisualBasic
 
 // Folder goes to the Recycle Bin, so a mistaken delete can be restored.
 function removeProfile(p) {
-  const lnk = shortcutFile(p.name);
-  if (fs.existsSync(lnk)) fs.rmSync(lnk, { force: true });
+  for (const lnk of [shortcutFile(p.name), desktopShortcutFile(p)]) if (fs.existsSync(lnk)) fs.rmSync(lnk, { force: true });
   if (fs.existsSync(p.dir)) {
     execFileSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', PS_RECYCLE], {
       env: { ...process.env, CDA_DIR: p.dir }, windowsHide: true, encoding: 'utf8',
@@ -556,6 +629,7 @@ async function overview(force) {
     return {
       id: p.id, name: p.name, isDefault: p.isDefault, dir: p.dir,
       shortcut: p.isDefault ? null : fs.existsSync(shortcutFile(p.name)),
+      desktopShortcut: fs.existsSync(desktopShortcutFile(p)),
       pid: runningPid(p, running),
       intendedUuid: state.intended[p.id] || null,
       ...info,
@@ -690,6 +764,15 @@ async function handle(req, res) {
       log(`removed profile ${p.id} (folder sent to the Recycle Bin)`);
       return json(res, { ok: true });
     }
+    case '/api/desktop-shortcut': {
+      const p = findProfile(String(body.profileId || ''));
+      if (!p) return json(res, { ok: false, code: 'not_found' });
+      if (!aliasExists()) return json(res, { ok: false, code: 'shortcut_failed', detail: 'Không thấy Claude Desktop bản Microsoft Store' });
+      let lnk;
+      try { lnk = createDesktopShortcut(p); } catch (e) { return json(res, { ok: false, code: 'shortcut_failed', detail: e.message }); }
+      log(`desktop shortcut for ${p.id}: ${lnk}`);
+      return json(res, { ok: true, file: path.basename(lnk), icon: fs.existsSync(ICON) });
+    }
     case '/api/label': {
       const uuid = String(body.accountUuid || '');
       const label = String(body.label || '').replace(/\s+/g, ' ').trim();
@@ -760,11 +843,14 @@ async function start(serverFile = __filename) {
 }
 
 /* ---------- install ---------- */
+let desktopCache = null;
 function desktopDir() {
+  if (desktopCache) return desktopCache;
   try {
     // Handles a Desktop redirected to OneDrive.
-    return execFileSync('powershell.exe', ['-NoProfile', '-Command', "[Environment]::GetFolderPath('Desktop')"], { encoding: 'utf8', windowsHide: true }).trim();
-  } catch { return path.join(os.homedir(), 'Desktop'); }
+    desktopCache = execFileSync('powershell.exe', ['-NoProfile', '-Command', "[Environment]::GetFolderPath('Desktop')"], { encoding: 'utf8', windowsHide: true }).trim();
+  } catch { /* below */ }
+  return desktopCache || (desktopCache = path.join(os.homedir(), 'Desktop'));
 }
 
 async function install() {

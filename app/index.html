@@ -299,6 +299,7 @@
   <symbol id="i-chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></symbol>
   <symbol id="i-power" viewBox="0 0 24 24"><path d="M12 3v9"/><path d="M6.4 6.4a8 8 0 1 0 11.2 0"/></symbol>
   <symbol id="i-key" viewBox="0 0 24 24"><circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M17 6l3 3M14 9l2 2"/></symbol>
+  <symbol id="i-desktop" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></symbol>
   <symbol id="i-windows" viewBox="0 0 24 24"><rect x="3" y="6" width="13" height="11" rx="2"/><path d="M8 3h11a2 2 0 0 1 2 2v9"/></symbol>
 </svg>
 
@@ -569,6 +570,9 @@ function renderProfiles() {
             ${icon('open')}${running ? 'Đưa lên trước' : p.signedIn ? 'Mở' : 'Mở để đăng nhập'}</button>
           ${running ? `<button class="btn danger" data-close="${esc(p.id)}" title="Tắt hẳn, như Quit ở khay hệ thống">${icon('power')}Tắt</button>` : ''}
         </div>
+        ${p.exists ? `<button class="btn sm quiet" data-shortcut="${esc(p.id)}" ${data.appFound ? '' : 'disabled'}
+            title="${p.desktopShortcut ? 'Bấm để tạo lại shortcut' : 'Shortcut mở thẳng profile này, icon Claude'}">
+            ${p.desktopShortcut ? `${icon('check')}Đã có shortcut ngoài Desktop` : `${icon('desktop')}Tạo shortcut ngoài Desktop`}</button>` : ''}
         <div class="path" title="${esc(p.dir)}">${esc(p.dir)}</div>
       </div>
     </article>`;
@@ -896,6 +900,7 @@ const ERR = {
   token_exists: (d) => `Token này đã được lưu cho ${esc(accountLabel(d))}.`,
   token_rejected: (d) => `Anthropic từ chối token này (${esc(d || 'không rõ lý do')}). Tạo token mới bằng claude setup-token.`,
   usage_missing: () => 'Không đọc được token của account này trong Claude Usage.',
+  shortcut_failed: (d) => `Không tạo được shortcut: ${esc(d || 'lỗi không rõ')}`,
 };
 const errText = (r) => (ERR[r.code] ? ERR[r.code](r.detail) : esc(r.detail || r.code || 'Lỗi không rõ'));
 
@@ -917,13 +922,21 @@ $('#profiles').addEventListener('click', async (e) => {
     openToken(b.dataset.token);
   } else if (b.dataset.name) {
     openNames(b.dataset.name);
+  } else if (b.dataset.shortcut) {
+    b.disabled = true;
+    try {
+      const r = await api('/api/desktop-shortcut', { profileId: b.dataset.shortcut });
+      if (!r.ok) return toast('crit', errText(r));
+      toast('good', `Đã tạo <strong>${esc(r.file.replace(/\.lnk$/, ''))}</strong> ngoài Desktop${r.icon ? '' : ' (chưa lấy được icon Claude, dùng icon mặc định)'}.`);
+      load(false);
+    } finally { b.disabled = false; }
   } else if (b.dataset.reveal) {
     api('/api/reveal', { profileId: b.dataset.reveal });
   } else if (b.dataset.remove) {
     if (!b.classList.contains('armed')) {
       b.classList.add('armed'); b.title = 'Bấm lần nữa để xoá (thư mục vào Thùng rác)';
       setTimeout(() => { b.classList.remove('armed'); b.title = 'Xoá profile'; }, 4000);
-      return toast('info', `Bấm lần nữa để xoá profile <strong>${esc(b.dataset.remove)}</strong>. Shortcut bị xoá, thư mục vào Thùng rác.`);
+      return toast('info', `Bấm lần nữa để xoá profile <strong>${esc(b.dataset.remove)}</strong>. Shortcut (Start Menu và Desktop) bị xoá, thư mục vào Thùng rác.`);
     }
     const r = await api('/api/remove', { profileId: b.dataset.remove });
     if (!r.ok) return toast('crit', errText(r));

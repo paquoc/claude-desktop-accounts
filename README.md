@@ -43,7 +43,9 @@ Muốn tắt hẳn server: mở mục **Cách dùng** › **Tắt server**.
    cửa sổ đang chạy.
 3. Bấm **Mở để đăng nhập** trên profile mới rồi đăng nhập.
 4. Nếu profile cũ còn session tab Code của tài khoản này, chúng nằm ở cột "đăng nhập cũ": kéo sang cột profile mới.
-5. Từ đó mở profile bằng nút **Mở**, hoặc bằng shortcut `Claude Work` ở Start Menu (pin vào taskbar được).
+5. Từ đó mở profile bằng nút **Mở**, bằng shortcut `Claude Work` ở Start Menu (pin vào taskbar được), hoặc bấm
+   **Tạo shortcut ngoài Desktop** trên thẻ profile để có shortcut ngoài Desktop. Shortcut mang icon Claude, lấy từ logo
+   trong gói Claude Desktop và lưu ở `claude.ico` trong thư mục app.
 
 Không mở cùng một profile bằng cách khác, ví dụ tự gõ lệnh với một đường dẫn viết khác đi.
 
