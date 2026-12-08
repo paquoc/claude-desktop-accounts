@@ -99,7 +99,10 @@ Bấm **Token** trên thẻ để thay hoặc xoá token.
 - **Cả profile nguồn và đích phải đang tắt.** App đang chạy giữ danh sách trong bộ nhớ và có thể ghi đè. Cột của
   profile đang mở bị khoá và có nút Tắt.
 - Profile mới đăng nhập mà chưa dùng tab Code thì chưa thả vào được: mở tab Code của nó một lần.
-- Session giữ org của nó nếu tài khoản đích có org đó, không thì vào org mà tài khoản đích đang dùng.
+- Session luôn vào org mà app của profile đích đang dùng, vì sidebar chỉ hiện org đó. Nếu chưa biết org đang dùng
+  thì session giữ org của nó (khi tài khoản đích có org đó), không thì vào org của session mới nhất trong cột.
+- Session nằm ở org khác của cùng tài khoản thì sidebar không hiện. Bảng gắn nhãn "không hiện trong app" và có nút
+  **Đưa về org đang dùng** ở đầu cột (thả session vào chính cột của nó cũng được).
 - **Session của lần đăng nhập cũ:** đổi tài khoản ngay trong một profile thì session của tài khoản trước vẫn nằm
   trong profile đó nhưng sidebar không hiện. Chúng nằm ở cột viền nét đứt ghi "đăng nhập cũ"; kéo sang cột khác để
   dùng lại. Cột này chỉ kéo ra được, không thả vào được.

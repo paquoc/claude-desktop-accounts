@@ -601,7 +601,7 @@ function columns() {
   for (const p of data.profiles) {
     if (!p.exists || !p.signedIn) continue;
     const a = p.accounts.find(x => x.uuid === p.accountUuid);
-    cols.push({ key: `${p.id}|${p.accountUuid}`, profile: p, accountUuid: p.accountUuid, orgs: a ? a.orgs : [], stale: false });
+    cols.push({ key: `${p.id}|${p.accountUuid}`, profile: p, accountUuid: p.accountUuid, orgs: a ? a.orgs : [], activeOrg: a ? a.activeOrg : null, stale: false });
   }
   const seen = new Set(cols.map(c => c.key));
   for (const s of data.sessions) {
@@ -611,6 +611,10 @@ function columns() {
   }
   return cols;
 }
+
+// The sidebar shows only the org the app is using; a session filed under another org of the same account is hidden.
+const hiddenIn = (c, s) => Boolean(c.activeOrg && s.orgUuid !== c.activeOrg);
+const needsMove = (it, c) => `${it.profileId}|${it.accountUuid}` !== c.key || hiddenIn(c, it);
 
 function colTitle(c) {
   const pname = c.profile ? profileLabel(c.profile) : c.key.split('|')[0];
@@ -624,12 +628,14 @@ function visible(s) {
   return !q || s.title.toLowerCase().includes(q) || s.cwd.toLowerCase().includes(q);
 }
 
-function sessCard(s, locked) {
+function sessCard(s, locked, hidden) {
   const k = keyOf(s);
-  const tip = [s.title, s.cwd, `Hoạt động ${ago(s.lastActivityAt)} · ${s.turns} lượt`, locked ? 'Profile đang mở: tắt hẳn để chuyển' : '']
+  const tip = [s.title, s.cwd, `Hoạt động ${ago(s.lastActivityAt)} · ${s.turns} lượt`,
+    hidden ? `Thuộc org ${short(s.orgUuid)}, app đang dùng org khác nên sidebar không hiện` : '',
+    locked ? 'Profile đang mở: tắt hẳn để chuyển' : '']
     .filter(Boolean).join('\n');
   return `<div class="sess${selected.has(k) ? ' sel' : ''}" data-key="${esc(k)}" draggable="${locked ? 'false' : 'true'}" title="${esc(tip)}">
-    <span class="sess-title">${esc(s.title || '(chưa có tiêu đề)')}</span>${s.archived ? '<span class="tag">lưu trữ</span>' : ''}${s.hasTranscript ? '' : '<span class="tag warn">thiếu transcript</span>'}</div>`;
+    <span class="sess-title">${esc(s.title || '(chưa có tiêu đề)')}</span>${hidden ? '<span class="tag warn">không hiện trong app</span>' : ''}${s.archived ? '<span class="tag">lưu trữ</span>' : ''}${s.hasTranscript ? '' : '<span class="tag warn">thiếu transcript</span>'}</div>`;
 }
 
 function renderColumn(c, list) {
@@ -649,13 +655,17 @@ function renderColumn(c, list) {
     ? `<div class="col-note warn">Đang mở, tắt hẳn mới kéo thả được. <button class="pill danger" data-close="${esc(p.id)}">${icon('power')}Tắt</button></div>`
     : c.stale ? `<div class="col-note">Lần đăng nhập cũ, sidebar không hiện. Kéo sang cột khác để dùng lại.</div>`
     : !c.orgs.length ? `<div class="col-note">Mở tab Code của profile này một lần thì mới thả vào được.</div>` : '';
+  const hiddenN = c.stale ? 0 : data.sessions.filter(s => colOf(s) === c.key && hiddenIn(c, s)).length;
+  const hiddenNote = hiddenN
+    ? `<div class="col-note warn">${hiddenN} session nằm ở org khác nên sidebar không hiện.${running ? '' : ` <button class="pill" data-fixorg="${esc(c.key)}">Đưa về org đang dùng</button>`}</div>`
+    : '';
   const body = ordered.map(g => {
     const gk = `${c.key}|${g.key}`;
     const shut = collapsed.has(gk);
     return `<div class="fgroup${shut ? ' shut' : ''}">
       <div class="fhead" data-fold="${esc(gk)}" draggable="${running ? 'false' : 'true'}" title="${esc(g.path || 'Session trong scratch workspace, không gắn thư mục')}">
         <span class="fname">${esc(g.label)}</span>${icon('chev')}${shut ? `<span class="fcount">${g.items.length}</span>` : ''}</div>
-      ${shut ? '' : g.items.map(s => sessCard(s, running)).join('')}
+      ${shut ? '' : g.items.map(s => sessCard(s, running, !c.stale && hiddenIn(c, s))).join('')}
     </div>`;
   }).join('') || (c.stale ? '' : `<div class="col-empty">Thả session vào đây</div>`);
   return `<section class="col${c.stale ? ' stale' : ''}" data-col="${esc(c.key)}">
@@ -665,7 +675,7 @@ function renderColumn(c, list) {
         ${aname !== pname || c.stale ? `<div class="col-acct" title="${esc(aname)}">${esc(aname)}${c.stale ? ' · đăng nhập cũ' : ''}</div>` : ''}</div>
       <span class="col-count">${list.length}</span>
     </header>
-    ${note}
+    ${note}${hiddenNote}
     <div class="col-body">${body}</div>
   </section>`;
 }
@@ -687,6 +697,11 @@ function renderBoard() {
 $('#board').addEventListener('click', (e) => {
   const close = e.target.closest('[data-close]');
   if (close) return closeProfiles(close);
+  const fix = e.target.closest('[data-fixorg]');
+  if (fix) {
+    const c = boardCols.find(x => x.key === fix.dataset.fixorg);
+    return c && moveTo(data.sessions.filter(s => colOf(s) === c.key && hiddenIn(c, s)).map(keyOf), c.key);
+  }
   const fold = e.target.closest('[data-fold]');
   if (fold) {
     const k = fold.dataset.fold;
@@ -721,7 +736,7 @@ $('#f-archived').addEventListener('change', renderBoard);
 $('#f-q').addEventListener('input', renderBoard);
 
 /* dragging: a card carries the selection (or itself), a folder header carries its folder */
-const canDrop = (c) => c && !c.stale && c.orgs.length > 0 && !(c.profile && c.profile.pid) && dragKeys.some(k => !k.startsWith(c.key + '|'));
+const canDrop = (c) => c && !c.stale && c.orgs.length > 0 && !(c.profile && c.profile.pid) && dragKeys.some(k => needsMove(parseKey(k), c));
 
 $('#board').addEventListener('dragstart', (e) => {
   const card = e.target.closest('.sess'), fold = e.target.closest('[data-fold]');
@@ -786,16 +801,18 @@ function endDrag() {
 }
 document.addEventListener('dragend', endDrag);
 
-// Each session keeps its org when the target account has it, otherwise takes the org that column's newest session uses.
+// Sessions go into the org the target app is using, so its sidebar shows them. When that org is unknown, a session
+// keeps its org if the target account has it, otherwise takes the org that column's newest session uses.
 async function moveTo(keys, colKey) {
   const c = boardCols.find(x => x.key === colKey);
-  const items = keys.map(parseKey).filter(it => `${it.profileId}|${it.accountUuid}` !== colKey);
-  if (!c || !items.length) return;
+  if (!c) return;
+  const items = keys.map(parseKey).filter(it => needsMove(it, c));
+  if (!items.length) return;
   const newest = data.sessions.find(s => colOf(s) === colKey && c.orgs.includes(s.orgUuid));
   const fallback = newest ? newest.orgUuid : c.orgs[0];
   const byOrg = new Map();
   for (const it of items) {
-    const org = c.orgs.includes(it.orgUuid) ? it.orgUuid : fallback;
+    const org = c.activeOrg || (c.orgs.includes(it.orgUuid) ? it.orgUuid : fallback);
     if (!byOrg.has(org)) byOrg.set(org, []);
     byOrg.get(org).push(it);
   }

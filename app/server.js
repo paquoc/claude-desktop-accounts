@@ -241,10 +241,19 @@ function profileInfo(p) {
     if (!UUID_RE.test(a)) continue;
     accounts.set(a, new Set(subdirs(path.join(root, a)).filter(o => UUID_RE.test(o))));
   }
+  // The Code-tab sidebar lists only the org the app is using, so sessions in the account's other org folders are
+  // hidden there. The latched org is not tied to an account, so it counts only when the account has that folder.
   const ssh = cfg.sshTransportFlagLastAnswer;
+  let activeOrg = null;
   if (accountUuid) {
     if (!accounts.has(accountUuid)) accounts.set(accountUuid, new Set());
-    if (ssh && ssh.accountUuid === accountUuid && UUID_RE.test(ssh.orgUuid || '')) accounts.get(accountUuid).add(ssh.orgUuid);
+    const orgs = accounts.get(accountUuid);
+    if (ssh && ssh.accountUuid === accountUuid && UUID_RE.test(ssh.orgUuid || '')) activeOrg = ssh.orgUuid;
+    else {
+      const latched = (tryJson(path.join(p.dir, 'claude_desktop_config.json')) || {}).keptLaunchLatchedOrganization;
+      if (UUID_RE.test(latched || '') && orgs.has(latched)) activeOrg = latched;
+    }
+    if (activeOrg) orgs.add(activeOrg);
   }
   // The quota the app itself last showed, per org (percent, sampled when the tray menu opened).
   const lastSample = {};
@@ -257,7 +266,7 @@ function profileInfo(p) {
     exists: fs.existsSync(p.dir),
     signedIn: Boolean(accountUuid),
     accountUuid,
-    accounts: [...accounts].map(([uuid, orgs]) => ({ uuid, orgs: [...orgs] })),
+    accounts: [...accounts].map(([uuid, orgs]) => ({ uuid, orgs: [...orgs], activeOrg: uuid === accountUuid ? activeOrg : null })),
     lastSample,
   };
 }
